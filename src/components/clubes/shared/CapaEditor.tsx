@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { CAPA_QUALIDADE, tamanhoDaCapa } from "@/lib/capaDoClube";
 
 /**
  * Editor de capa com proporção 16:10 (mesma do card).
@@ -10,8 +11,6 @@ import { Slider } from "@/components/ui/slider";
 
 export const CAPA_ASPECT_W = 16;
 export const CAPA_ASPECT_H = 10;
-export const CAPA_OUTPUT_W = 1600;
-export const CAPA_OUTPUT_H = 1000;
 
 interface Props {
   /** Imagem fonte (data URL ou http URL CORS-friendly) */
@@ -108,9 +107,14 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
   // Gera o JPEG final
   const buildCrop = useCallback((): string | null => {
     if (!img || !boxW) return null;
+    // Até 1200x750, sem ampliar recorte de foto pequena (src/lib/capaDoClube.ts).
+    const effScale = img.baseScale * zoom;
+    const cropW = boxW / effScale;
+    const cropH = boxH / effScale;
+    const { largura, altura } = tamanhoDaCapa(cropW, cropH);
     const canvas = document.createElement("canvas");
-    canvas.width = CAPA_OUTPUT_W;
-    canvas.height = CAPA_OUTPUT_H;
+    canvas.width = largura;
+    canvas.height = altura;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.fillStyle = "#0a0a0a";
@@ -118,9 +122,6 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
 
     // Mapeamento: o preview tem boxW x boxH; a imagem está em displayedW/H com offset.
     // Crop em coords da imagem original:
-    const effScale = img.baseScale * zoom;
-    const cropW = boxW / effScale;
-    const cropH = boxH / effScale;
     const centerX = img.natW / 2 - offset.x / effScale;
     const centerY = img.natH / 2 - offset.y / effScale;
     const sx = centerX - cropW / 2;
@@ -130,7 +131,7 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
     if (!sourceImg) return null;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(sourceImg, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.85);
+    return canvas.toDataURL("image/jpeg", CAPA_QUALIDADE);
   }, [img, boxW, boxH, zoom, offset]);
 
   // Atualiza preview em tempo real

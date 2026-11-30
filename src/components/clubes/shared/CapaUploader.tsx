@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { CapaEditor } from "./CapaEditor";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { CAPA_BUCKET, caminhoDaCapa } from "@/lib/capaDoClube";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10MB
 const ACCEPTED = /^image\/(jpeg|jpg|png|webp|heic|heif)$/i;
@@ -43,6 +45,7 @@ interface Props {
 }
 
 export const CapaUploader = ({ value, onChange }: Props) => {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [source, setSource] = useState<string>("");
@@ -99,20 +102,17 @@ export const CapaUploader = ({ value, onChange }: Props) => {
     }
     setLoading(true);
     try {
+      if (!user) throw new Error("Entre de novo para salvar a capa.");
+      // A capa vira arquivo no bucket, já reduzida pelo editor (src/lib/capaDoClube.ts).
       const blob = dataUrlToBlob(cropped);
-      const path = `clubes-capas/${crypto.randomUUID()}.jpg`;
-      const { error: upErr } = await supabase.storage.from("Geral").upload(path, blob, {
+      const path = caminhoDaCapa(user.id);
+      const { error: upErr } = await supabase.storage.from(CAPA_BUCKET).upload(path, blob, {
         contentType: "image/jpeg",
+        cacheControl: "31536000",
         upsert: false,
       });
-      if (upErr) {
-        // fallback: salva como data URL (mantém compatibilidade)
-        console.warn("[CapaUploader] upload falhou, usando data URL:", upErr.message);
-        onChange(cropped);
-      } else {
-        const { data } = supabase.storage.from("Geral").getPublicUrl(path);
-        onChange(data.publicUrl);
-      }
+      if (upErr) throw new Error("Não foi possível enviar a capa. Tente de novo.");
+      onChange(supabase.storage.from(CAPA_BUCKET).getPublicUrl(path).data.publicUrl);
       setEditorOpen(false);
       toast.success("Capa salva");
     } catch (e: any) {

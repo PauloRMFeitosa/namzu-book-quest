@@ -6,6 +6,7 @@ import {
   escaparHtml,
   htmlDaPrevia,
   responder,
+  versaoDaPrevia,
   type ClubeDaPrevia,
 } from "../../api/pagina-clube";
 import vercel from "../../vercel.json";
@@ -39,7 +40,8 @@ describe("htmlDaPrevia", () => {
     const html = htmlDaPrevia(clube, "leitoras-do-cariri");
     expect(html).toContain('<meta property="og:title" content="Leitoras do Cariri · Clube de leitura">');
     expect(html).toContain('<meta property="og:description" content="Um clube para ler autoras brasileiras.">');
-    expect(html).toContain('<meta property="og:image" content="https://exemplo.com/capa.jpg">');
+    expect(html).toContain(`<meta property="og:image" content="https://namzu.com.br/api/previa-clube-imagem?endereco=leitoras-do-cariri&amp;v=${versaoDaPrevia(clube)}">`);
+    expect(html).toContain('<meta property="og:image:width" content="1200">');
     expect(html).toContain('<meta property="og:url" content="https://namzu.com.br/c/leitoras-do-cariri">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   });
@@ -49,6 +51,14 @@ describe("htmlDaPrevia", () => {
     const semImagem = htmlDaPrevia({ ...clube, imagem_capa_url: null, livro_atual: null }, "x-y-z");
     expect(semImagem).toMatch(/og:image" content="https:\/\/namzu\.com\.br\/og-namzu\.jpg"/);
     expect(semImagem).toContain('twitter:card" content="summary"');
+  });
+
+  it("a versão da imagem muda com a capa e o nome, e com os membros só a partir de 10", () => {
+    const v = versaoDaPrevia(clube);
+    expect(versaoDaPrevia({ ...clube, imagem_capa_url: "https://exemplo.com/outra.jpg" })).not.toBe(v);
+    expect(versaoDaPrevia({ ...clube, nome: "Outro nome" })).not.toBe(v);
+    expect(versaoDaPrevia({ ...clube, membros: 33 })).not.toBe(v);
+    expect(versaoDaPrevia({ ...clube, membros: 3 })).toBe(versaoDaPrevia({ ...clube, membros: 7 }));
   });
 
   it("não aceita imagem fora de https", () => {

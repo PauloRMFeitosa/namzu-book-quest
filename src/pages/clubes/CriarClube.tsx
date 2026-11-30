@@ -64,7 +64,8 @@ const CriarClube = () => {
           objetivo: dados.objetivo.trim() || null,
           categoria: dados.categoria || null,
           visibilidade: dados.visibilidade,
-          imagem_capa_url: dados.imagem_capa_url.trim() || null,
+          // Rascunho antigo pode ter a capa como texto (data URL), que o banco recusa.
+          imagem_capa_url: /^https:\/\//i.test(dados.imagem_capa_url.trim()) ? dados.imagem_capa_url.trim() : null,
           curador_id: user.id,
           is_ativo: true,
           duracao_tipo: "continuo",

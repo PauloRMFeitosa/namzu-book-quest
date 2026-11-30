@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- **Prévia do clube com a capa e a marca do NAMZU:** o link da página pública colado no WhatsApp e nas redes mostra uma imagem desenhada com a foto do clube, o nome, o link da página e o NAMZU (o número de membros entra a partir de 10). A imagem é feita na hora por `api/previa-clube-imagem.ts` e muda sozinha quando a capa ou o nome mudam. Ver `docs/pagina-publica.md`.
 - **Remover ou abandonar uma leitura:** no fim da página da leitura em andamento, "Remover leitura" quando nada foi registrado (a leitura é apagada e o livro volta para Quero ler, ou sai da estante, se a pessoa escolher) e "Abandonar leitura" quando já há algum registro (progresso, citação, anotação, pré-leitura). A leitura abandonada guarda tudo, mostra a data em que foi abandonada e pode ser retomada. A estante ganhou o filtro "Abandonados". Lógica em `src/lib/encerrarLeitura.ts`.
 - **Guia de uso no blog:** post "Como usar o NAMZU: do cadastro ao primeiro encontro do seu clube de leitura", com o passo a passo ilustrado de criar a conta, criar o clube, convidar os membros e acompanhar a leitura. As imagens usam um clube de exemplo com membros fictícios e ficam em `apps/blog/public/img/guia-namzu/`. O blog ganhou a classe `print` para mostrar prints de celular dentro dos posts.
 - **Grupo do clube:** o organizador guarda o link do grupo do WhatsApp ou do Telegram em Painel > Comunicação, e os membros ativos veem o botão "Entrar no grupo" na página do clube. O link fica em tabela própria (`clube_grupos`, migração `clube_grupo`) e só quem faz parte do clube lê.
@@ -70,6 +71,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- **Capa do clube guardada como texto:** o envio ia para um bucket que não aceita envio do app e, ao falhar, a imagem inteira (até 350 KB) ficava gravada no clube. Pesava as listas de clubes e a página pública, e a prévia do WhatsApp não mostrava a capa. Agora a capa vai para o bucket `Clubes` já reduzida para até 1200x750; o bucket aceita só imagem de até 2 MB e o banco recusa capa como texto (migração `clube_capa_no_bucket`). As 5 capas existentes foram convertidas.
 - **Data da última atualização na página da leitura:** mostrava a data em que a sessão de leitura começou, e não a do registro mais recente. Um progresso registrado hoje numa sessão aberta em setembro aparecia como "15 de set.". Agora vale a data do último registro de progresso.
 - **"Algo deu errado" depois de publicar uma versão nova:** quem estava com o app aberto via a tela de erro por um instante antes da recarga automática. A página agora fica carregando até recarregar (`src/lib/carregarPagina.ts`).
 - **Câmera ligada depois de fechar o leitor de código de barras:** se a janela fechava antes de a câmera ligar, ela continuava ligada.
