@@ -11,12 +11,14 @@ import { Switch } from "@/components/ui/switch";
 import { LogOut, Settings2, FileText, ChevronRight } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FontSizeToggle } from "@/components/FontSizeToggle";
+import { usePreferenciaEmail } from "@/hooks/usePreferenciaEmail";
 
 const Configuracoes = () => {
   const { user, signOut } = useAuth();
   const { flags } = useFeatureFlags();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const preferenciaEmail = usePreferenciaEmail();
 
   const { data: perfilPublico, isLoading: carregandoPrivacidade } = useQuery({
     queryKey: queryKeys.perfil.privacidade(user?.id ?? ""),
@@ -81,6 +83,23 @@ const Configuracoes = () => {
           disabled={carregandoPrivacidade || alterarPrivacidade.isPending}
           onCheckedChange={(v) => alterarPrivacidade.mutate(v)}
           aria-label="Alternar perfil público ou privado"
+        />
+      </div>
+      <div className="card-soft p-4 flex items-center justify-between gap-4">
+        <div>
+          <p className="text-xs text-muted-foreground">Notificações</p>
+          <p className="font-semibold mt-1">Receber também por e-mail</p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {preferenciaEmail.ligado
+              ? `Avisos, encontros, votações, metas e novidades dos seus clubes chegam também em ${user?.email ?? "seu e-mail"}. O que você já viu no app não vai.`
+              : "As notificações ficam só no app."}
+          </p>
+        </div>
+        <Switch
+          checked={preferenciaEmail.ligado}
+          disabled={preferenciaEmail.carregando || preferenciaEmail.alterar.isPending}
+          onCheckedChange={(v) => preferenciaEmail.alterar.mutate(v)}
+          aria-label="Receber notificações também por e-mail"
         />
       </div>
       <div className="card-soft p-4 flex flex-col gap-3">

@@ -51,6 +51,7 @@ const ObraDetalhe = carregarPagina(() => import("./pages/ObraDetalhe"));
 const AutorDetalhe = carregarPagina(() => import("./pages/AutorDetalhe"));
 const Admin = carregarPagina(() => import("./pages/admin/Admin"));
 const PaginaPublicaClube = carregarPagina(() => import("./pages/clubes/PaginaPublicaClube"));
+const CancelarEmails = carregarPagina(() => import("./pages/CancelarEmails"));
 const EditarPlano = carregarPagina(() => import("./pages/admin/EditarPlano"));
 const Leitores = carregarPagina(() => import("./pages/Leitores"));
 const Citacoes = carregarPagina(() => import("./pages/Citacoes"));
@@ -113,6 +114,7 @@ const App = () => (
             <Route path="/onboarding-interesses" element={<OnboardingInteresses />} />
             <Route path="/convite/:id" element={<Convite />} />
             <Route path="/c/:endereco" element={<PaginaPublicaClube />} />
+            <Route path="/emails/cancelar" element={<CancelarEmails />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/recuperar-senha" element={<RecuperarSenha />} />
