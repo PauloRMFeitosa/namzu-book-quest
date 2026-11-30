@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { PageHero } from "@/components/PageHero";
-import { Bell, BellRing, Star, UserPlus, Heart, CalendarDays, CheckCheck, MessageCircle, Megaphone, Rss, PlayCircle, Target, Trophy } from "lucide-react";
+import { Bell, BellRing, Star, UserPlus, Heart, CalendarDays, CheckCheck, MessageCircle, Megaphone, Rss, PlayCircle, Target, Trophy, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ const TIPO_CONFIG: Record<string, { icon: React.ElementType; cor: string; label:
   clube_novo_comentario:{ icon: MessageCircle, cor: "text-sky-500",     label: "Comentário"   },
   clube_novo_post:      { icon: Rss,           cor: "text-emerald-500", label: "Novo post"    },
   clube_novo_conteudo:  { icon: PlayCircle,    cor: "text-teal-500",    label: "Conteúdo"     },
+  lembrete_leitura:     { icon: BookOpen,      cor: "text-primary",     label: "Lembrete"     },
   clube_meta_leitura:   { icon: Target,        cor: "text-primary",     label: "Meta do clube" },
   clube_lembrete_evento:{ icon: BellRing,      cor: "text-violet-500",  label: "Lembrete"     },
   clube_votacao_data:   { icon: CalendarDays,  cor: "text-primary",     label: "Votação de data" },

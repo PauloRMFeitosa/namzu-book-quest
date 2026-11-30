@@ -1,6 +1,12 @@
-# Notificações por e-mail
+# Notificações por e-mail e lembretes
 
-As notificações do app (sino) vão também para o e-mail da pessoa. Ela pode desligar em **Configurações > Notificações > Receber também por e-mail** ou pelo link "Não quero mais receber" no fim de cada e-mail.
+As notificações do app (sino) vão também para o e-mail da pessoa. Em **Configurações > Notificações** ela escolhe:
+
+- **Receber também por e-mail:** chave geral. Desligada, nenhum e-mail vai. O link "Não quero mais receber" no fim de cada e-mail desliga esta chave.
+- **Por grupo** (só aparecem com a chave geral ligada): Encontros (novo encontro, lembrete da véspera, votação de data), Avisos do organizador, Leitura do clube (novo livro na trilha, meta do clube terminando), Conversas (posts e comentários no seu post), Novos membros e Lembrete de leitura. Todos começam ligados.
+- **Lembrete de leitura:** desligado, diário, semanal (padrão), quinzenal ou mensal.
+
+Sem linha em `preferencias_notificacao`, valem os padrões. No app, todas as notificações continuam aparecendo; as opções por grupo valem só para o e-mail.
 
 ## Como funciona
 
@@ -11,10 +17,23 @@ As notificações do app (sino) vão também para o e-mail da pessoa. Ela pode d
 
 ## O que vai e o que não vai
 
-- Vai: avisos, lembretes e novos encontros, votação de data, metas de leitura do clube, novo livro na trilha, novo post, comentário no seu post e novo membro (lista em `notificacao_vai_por_email`).
-- Não vai: curtidas, conquistas e pedidos de avaliação. Ficam só no app.
+- O grupo de cada tipo está em `grupo_de_email_da_notificacao` (banco) e o rótulo de cada grupo em `src/lib/preferenciasNotificacao.ts`. Tipo novo que deva ir por e-mail entra nos dois.
+- Não vão: curtidas, conquistas e pedidos de avaliação (este é repetido de hora em hora). Ficam só no app.
 - O envio espera 5 minutos: o que a pessoa já leu no app nesse tempo não vai.
 - Só notificações das últimas 24 horas; e-mail confirmado; preferência ligada (sem linha em `preferencias_notificacao`, vale ligado).
+
+## Lembrete de leitura parada
+
+Todo dia às 10h07 de Brasília, o job `lembretes-leitura` roda `processar_lembretes_leitura()`:
+
+- Para cada leitura em andamento, a data do último registro de progresso (sem registro, a do início da leitura).
+- Se passou do período escolhido sem registro, e a pessoa não recebeu lembrete no mesmo período, cria uma notificação `lembrete_leitura` com até 3 livros, os mais parados primeiro. Um livro só leva direto à página da leitura; vários, a Minhas leituras.
+- A mensagem lembra que dá para abandonar o livro na página da leitura, para quem parou de vez.
+- `preferencias_notificacao.lembrete_leitura_em` guarda o último envio.
+
+## Meta do clube terminando
+
+`processar_avisos_meta_clube()` (todo dia, job `avisos-meta-clube`) avisa quem ainda não atingiu a meta 2 dias antes do fim e, de novo, no último dia (`clube_metas_leitura.aviso_final_enviado_em`). O aviso do último dia só sai se o primeiro foi num dia anterior, para não repetir.
 
 ## Cancelar pelo e-mail
 
@@ -39,7 +58,7 @@ Erros de envio aparecem nos logs da função `enviar-notificacoes-email`.
 
 ## Código
 
-- Migração `notificacoes_email`: tabela `preferencias_notificacao`, colunas `email_situacao` e `email_em`, funções `notificacao_vai_por_email`, `notificacoes_email_pendentes`, `desligar_email_de_notificacoes` e o job.
+- Migração `notificacoes_email`: tabela `preferencias_notificacao`, colunas `email_situacao` e `email_em`, funções `grupo_de_email_da_notificacao`, `quer_email_do_grupo`, `notificacoes_email_pendentes`, `desligar_email_de_notificacoes`, `processar_lembretes_leitura`, a nova `processar_avisos_meta_clube` e os jobs `notificacoes-email` e `lembretes-leitura`.
 - `supabase/functions/enviar-notificacoes-email/` e `supabase/functions/cancelar-emails/`.
 - `supabase/functions/_shared/emailDeNotificacoes.ts`: texto do e-mail e assinatura do link (testes em `src/lib/emailDeNotificacoes.test.ts`).
-- `src/hooks/usePreferenciaEmail.ts` e a opção em `src/pages/Configuracoes.tsx`.
+- `src/lib/preferenciasNotificacao.ts`, `src/hooks/usePreferenciasNotificacao.ts` e `src/components/configuracoes/PreferenciasDeNotificacao.tsx`.
