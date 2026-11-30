@@ -14,11 +14,6 @@ if (!post) return Astro.redirect('/');
 
 const { Content } = await post.render();
 
-const formattedDate = post.data.pubDate.toLocaleDateString('pt-BR', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-});
 ---
 
 <Layout
@@ -26,6 +21,7 @@ const formattedDate = post.data.pubDate.toLocaleDateString('pt-BR', {
   description={post.data.description}
   image={post.data.heroImage}
   pubDate={post.data.pubDate}
+  updatedDate={post.data.updatedDate}
   author={post.data.author}
   type="article"
 >
@@ -47,24 +43,10 @@ const formattedDate = post.data.pubDate.toLocaleDateString('pt-BR', {
     </div>
 
     <!-- Título -->
-    <h1 class="font-display text-3xl sm:text-4xl font-bold text-foreground leading-tight mb-4">
+    <!-- Autor e data não aparecem para quem lê; vão para o Google nos dados estruturados do Layout. -->
+    <h1 class="font-display text-3xl sm:text-4xl font-bold text-foreground leading-tight mb-8 pb-8 border-b border-border/60">
       {post.data.title}
     </h1>
-
-    <!-- Meta -->
-    <div class="flex items-center gap-3 text-sm text-muted-foreground mb-8 pb-8 border-b border-border/60">
-      <span class="font-medium text-foreground/80">{post.data.author}</span>
-      <span>·</span>
-      <time datetime={post.data.pubDate.toISOString()}>{formattedDate}</time>
-      {post.data.updatedDate && (
-        <>
-          <span>·</span>
-          <span>
-            Atualizado em {post.data.updatedDate.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
-          </span>
-        </>
-      )}
-    </div>
 
     <!-- Hero image -->
     {post.data.heroImage && (
