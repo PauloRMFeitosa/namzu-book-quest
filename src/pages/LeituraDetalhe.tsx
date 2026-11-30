@@ -8,6 +8,7 @@ import { JornadaBlock } from "@/components/leituras/jornada/JornadaBlock";
 import { AprendizadosBlock } from "@/components/leituras/jornada/AprendizadosBlock";
 import { OrganizacaoBlock } from "@/components/leituras/jornada/OrganizacaoBlock";
 import { TimelineBlock } from "@/components/leituras/jornada/TimelineBlock";
+import { EncerrarLeituraBlock } from "@/components/leituras/jornada/EncerrarLeituraBlock";
 
 const LeituraDetalhe = () => {
   const { id } = useParams();
@@ -32,6 +33,7 @@ const LeituraDetalhe = () => {
           <AprendizadosBlock livro={livro} />
           <OrganizacaoBlock livro={livro} />
           <TimelineBlock livro={livro} />
+          <EncerrarLeituraBlock livro={livro} />
         </>
       )}
     </div>
