@@ -108,7 +108,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
             <LogoNamzu variante="mono" className="w-8 h-8" />
             <span className="font-extrabold text-primary tracking-tight text-lg">NAMZU</span>
           </Link>
-          <span className="hidden md:inline text-sm text-muted-foreground">A sabedoria começa aqui !!!</span>
+          <span className="hidden md:inline text-sm text-muted-foreground">Leia. Compartilhe. Evolua.</span>
           <div className="ml-auto flex items-center gap-2">
             <InstallPWAButton />
 

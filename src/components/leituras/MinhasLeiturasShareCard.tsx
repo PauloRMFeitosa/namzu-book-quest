@@ -414,7 +414,7 @@ export const MinhasLeiturasShareCard = React.forwardRef<HTMLDivElement, MinhasLe
             fontFamily: "'Fraunces', serif", fontStyle: "italic",
             fontSize: 27, color: "#0F2747",
           }}>
-            A sabedoria começa aqui.
+            Leia. Compartilhe. Evolua.
           </span>
           <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: "0.22em", color: "#0F2747" }}>
             NAMZU.COM.BR

@@ -10,8 +10,7 @@
 // como o Vercel empacota os arquivos de `src/`.
 
 const RAIZ = "namzu.com.br";
-const IMAGEM_PADRAO =
-  "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/a73216d7-d2cc-4d59-a20d-0b0aec871607";
+const IMAGEM_PADRAO = "https://namzu.com.br/og-namzu.jpg";
 const FORMATO_DO_ENDERECO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export interface ClubeDaPrevia {

@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { invalidateLeituras } from "@/lib/queryInvalidation";
+import { statusNaEstante } from "@/lib/statusNaEstante";
 
 type Filtro = "todos" | "lendo" | "quero_ler" | "lido" | "relendo" | "abandonado" | "favoritos";
 type Ordenacao = "recentes" | "titulo_asc" | "titulo_desc" | "autor_asc";
@@ -115,8 +116,7 @@ const Livros = () => {
         .order("updated_at", { ascending: false });
 
       const list = livros ?? [];
-      const lendoIds = new Set<string>();
-      const concluidoIds = new Set<string>();
+      const leiturasPorLivro = new Map<string, string[]>();
 
       const { data: exps } = await supabase
         .from("usuario_leituras")
@@ -124,20 +124,14 @@ const Livros = () => {
         .eq("usuario_livros.user_id", user!.id);
 
       for (const e of exps ?? []) {
-        if (e.status === "lendo") lendoIds.add((e as any).usuario_livro_id);
-        if (e.status === "concluido") concluidoIds.add((e as any).usuario_livro_id);
+        const id = (e as any).usuario_livro_id as string;
+        leiturasPorLivro.set(id, [...(leiturasPorLivro.get(id) ?? []), e.status]);
       }
 
       return list.map((l: any) => ({
         ...l,
-        statusEfetivo:
-          l.status === "relendo"
-            ? "relendo"
-            : lendoIds.has(l.id)
-            ? "lendo"
-            : l.status === "lido" || l.status === "concluido" || concluidoIds.has(l.id)
-            ? "lido"
-            : l.status,
+        // Mesma regra do perfil (src/lib/statusNaEstante.ts).
+        statusEfetivo: l.status === "relendo" ? "relendo" : statusNaEstante(l.status, leiturasPorLivro.get(l.id)),
         autorNome: l.obras?.obra_autores?.[0]?.autores?.nome_completo ?? null,
       }));
     },

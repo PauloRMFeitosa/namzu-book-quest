@@ -22,6 +22,8 @@ export const CHAVES_DE_LEITURA = [
   "ultimas-leituras",
   "meu-livro-obra",
   "obra-citacoes",
+  "perfil-livros",
+  "perfil-publico-livros",
 ] as const;
 
 /**

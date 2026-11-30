@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { BookOpen, BookMarked, BookX, CheckCircle2, Loader2, RotateCcw, Timer } from "lucide-react";
-import { LivroDetalhe, calcularProgresso } from "@/hooks/leituras/useLivroDetalhe";
+import { LivroDetalhe, calcularProgresso, ultimaAtualizacao } from "@/hooks/leituras/useLivroDetalhe";
 import { ProgressoBar } from "@/components/leituras/ProgressoBar";
 import { ReadingProgressModal } from "@/components/leituras/ReadingProgressModal";
 import { ConcluirLeituraDialog } from "@/components/leituras/ConcluirLeituraDialog";
-import { getSessoes } from "@/hooks/leituras/useContainerLeitura";
 import { Button } from "@/components/ui/button";
 import { useConcluirLeitura } from "@/hooks/leituras/useConcluirLeitura";
 import { useRetomarLeitura } from "@/hooks/leituras/useEncerrarLeitura";
@@ -16,11 +15,10 @@ import { toast } from "sonner";
 
 export const ProgressoBlock = ({ livro }: { livro: LivroDetalhe }) => {
   const progresso = calcularProgresso(livro);
-  const sessoes = getSessoes(livro);
-  const ultima = sessoes[sessoes.length - 1];
+  const ultimoRegistro = ultimaAtualizacao(livro);
   const paginaAtual = progresso.paginasLidas;
-  const ultimaData = ultima?.created_at
-    ? new Date(ultima.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })
+  const ultimaData = ultimoRegistro
+    ? new Date(ultimoRegistro).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })
     : "Sem registros";
   const [open, setOpen] = useState(false);
   const [openConcluir, setOpenConcluir] = useState(false);

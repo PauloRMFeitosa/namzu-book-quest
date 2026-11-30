@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { statusDoLivro } from "@/lib/encerrarLeitura";
 import { invalidarConsultasDeLeitura } from "@/lib/consultasDeLeitura";
 import { invalidateLeituras } from "@/lib/queryInvalidation";
 import { registrarEvento } from "@/services/analytics";
 
-// Remover, abandonar e retomar uma leitura (src/lib/encerrarLeitura.ts).
+// Remover, abandonar e retomar uma leitura (src/lib/encerrarLeitura.ts). O
+// status do livro na estante o banco acerta sozinho a partir das leituras
+// (gatilho da migração livro_status_pelas_leituras).
 
 interface Alvo {
   /** usuario_leituras.id */
@@ -16,18 +17,6 @@ interface Alvo {
 }
 
 const hoje = () => new Date().toISOString().slice(0, 10);
-
-/** Acerta o status do livro na estante a partir das leituras que sobraram. */
-async function acertarStatusDoLivro(usuarioLivroId: string) {
-  const { data, error } = await supabase.from("usuario_leituras").select("status").eq("usuario_livro_id", usuarioLivroId);
-  if (error) throw error;
-  const status = statusDoLivro((data ?? []).map((l) => l.status));
-  const { data: livro } = await supabase.from("usuario_livros").select("status").eq("id", usuarioLivroId).maybeSingle();
-  // Livro "relendo" ou já no status certo fica como está: mudar à toa dispara gatilhos de conclusão.
-  if (!livro || livro.status === status || (livro.status === "relendo" && status !== "quero_ler")) return;
-  const { error: erro } = await supabase.from("usuario_livros").update({ status }).eq("id", usuarioLivroId);
-  if (erro) throw erro;
-}
 
 function useAtualizarListas() {
   const qc = useQueryClient();
@@ -54,8 +43,6 @@ export function useRemoverLeitura() {
       if (tirarDaEstante) {
         const { error: erro } = await supabase.from("usuario_livros").delete().eq("id", alvo.usuarioLivroId);
         if (erro) throw erro;
-      } else {
-        await acertarStatusDoLivro(alvo.usuarioLivroId);
       }
       return { alvo, tirarDaEstante };
     },
@@ -78,7 +65,6 @@ export function useAbandonarLeitura() {
         .update({ status: "abandonado", data_fim: hoje() })
         .eq("id", alvo.usuarioLeituraId);
       if (error) throw error;
-      await acertarStatusDoLivro(alvo.usuarioLivroId);
       return alvo;
     },
     onSuccess: (alvo) => {
@@ -100,7 +86,6 @@ export function useRetomarLeitura() {
         .update({ status: "lendo", data_fim: null })
         .eq("id", alvo.usuarioLeituraId);
       if (error) throw error;
-      await acertarStatusDoLivro(alvo.usuarioLivroId);
       return alvo;
     },
     onSuccess: (alvo) => {

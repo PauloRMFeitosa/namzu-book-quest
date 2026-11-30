@@ -64,15 +64,3 @@ export function textoDosRegistros(r: RegistrosDaLeitura): string {
   if (partes.length <= 1) return partes[0] ?? "";
   return `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}`;
 }
-
-/**
- * Status do livro na estante (`usuario_livros`) a partir das leituras que
- * sobram: uma em andamento manda; senão, uma concluída; senão, uma
- * abandonada; sem nenhuma, o livro fica em "Quero ler".
- */
-export function statusDoLivro(statusDasLeituras: string[]): "lendo" | "lido" | "abandonado" | "quero_ler" {
-  if (statusDasLeituras.includes("lendo")) return "lendo";
-  if (statusDasLeituras.includes("concluido")) return "lido";
-  if (statusDasLeituras.includes("abandonado")) return "abandonado";
-  return "quero_ler";
-}
