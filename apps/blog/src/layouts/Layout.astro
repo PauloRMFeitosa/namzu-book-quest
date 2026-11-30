@@ -6,6 +6,7 @@ interface Props {
   description: string;
   image?: string;
   pubDate?: Date;
+  updatedDate?: Date;
   author?: string;
   type?: 'website' | 'article';
 }
@@ -13,14 +14,37 @@ interface Props {
 const {
   title,
   description,
-  image = '/og-default.jpg',
+  image: imagemInformada,
   pubDate,
+  updatedDate,
   author,
   type = 'website',
 } = Astro.props;
 
+// Post sem capa (campo vazio) usa a imagem padrão do blog.
+const image = imagemInformada || '/og-default.jpg';
 const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title.includes('NAMZU') ? title : `${title} | Blog NAMZU`;
+
+// Autor e data não aparecem na página: vão só para os buscadores, nas metas
+// abaixo e nos dados estruturados (JSON-LD), que o Google usa para mostrar a
+// data nos resultados.
+const dadosEstruturados =
+  type === 'article' && pubDate
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: title,
+        description,
+        image: [new URL(image, Astro.site).toString()],
+        datePublished: pubDate.toISOString(),
+        dateModified: (updatedDate ?? pubDate).toISOString(),
+        author: { '@type': 'Organization', name: author ?? 'Equipe NAMZU' },
+        publisher: { '@type': 'Organization', name: 'NAMZU', url: 'https://namzu.com.br' },
+        mainEntityOfPage: canonicalURL.toString(),
+        inLanguage: 'pt-BR',
+      }
+    : null;
 ---
 
 <!doctype html>
@@ -56,6 +80,8 @@ const fullTitle = title.includes('NAMZU') ? title : `${title} | Blog NAMZU`;
     <meta property="og:site_name" content="Blog NAMZU" />
     <meta property="og:locale" content="pt_BR" />
     {pubDate && <meta property="article:published_time" content={pubDate.toISOString()} />}
+    {updatedDate && <meta property="article:modified_time" content={updatedDate.toISOString()} />}
+    {dadosEstruturados && <script type="application/ld+json" set:html={JSON.stringify(dadosEstruturados)} />}
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />

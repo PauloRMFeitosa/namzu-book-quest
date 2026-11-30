@@ -3,19 +3,11 @@ interface Props {
   slug: string;
   title: string;
   description: string;
-  pubDate: Date;
-  author: string;
   tags: string[];
   heroImage?: string;
 }
 
-const { slug, title, description, pubDate, author, tags, heroImage } = Astro.props;
-
-const formattedDate = pubDate.toLocaleDateString('pt-BR', {
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-});
+const { slug, title, description, tags, heroImage } = Astro.props;
 ---
 
 <article class="card-editorial group">
@@ -38,11 +30,6 @@ const formattedDate = pubDate.toLocaleDateString('pt-BR', {
     <h2 class="text-xl font-display font-semibold text-foreground group-hover:text-primary transition-colors leading-snug mb-2">
       {title}
     </h2>
-    <p class="text-muted-foreground text-sm line-clamp-2 mb-3">{description}</p>
-    <div class="flex items-center gap-2 text-xs text-muted-foreground/70">
-      <span>{author}</span>
-      <span>·</span>
-      <time datetime={pubDate.toISOString()}>{formattedDate}</time>
-    </div>
+    <p class="text-muted-foreground text-sm line-clamp-2">{description}</p>
   </a>
 </article>
