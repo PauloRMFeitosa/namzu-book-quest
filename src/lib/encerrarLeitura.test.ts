@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   acaoDeEncerrar,
   registrosDaLeitura,
-  statusDoLivro,
   temRegistro,
   textoDosRegistros,
   type SessaoParaEncerrar,
@@ -67,14 +66,5 @@ describe("textoDosRegistros", () => {
     expect(textoDosRegistros({ progresso: 3, citacoes: 2, anotacoes: 0, outros: 0 })).toBe("3 registros de progresso e 2 citações");
     expect(textoDosRegistros({ progresso: 3, citacoes: 1, anotacoes: 2, outros: 5 })).toBe("3 registros de progresso, 1 citação e 2 anotações");
     expect(textoDosRegistros({ progresso: 0, citacoes: 0, anotacoes: 0, outros: 2 })).toBe("suas anotações");
-  });
-});
-
-describe("statusDoLivro", () => {
-  it("segue a leitura que sobra", () => {
-    expect(statusDoLivro([])).toBe("quero_ler");
-    expect(statusDoLivro(["abandonado"])).toBe("abandonado");
-    expect(statusDoLivro(["abandonado", "concluido"])).toBe("lido");
-    expect(statusDoLivro(["concluido", "lendo"])).toBe("lendo");
   });
 });

@@ -19,6 +19,7 @@ import {
 import { motion } from "framer-motion";
 import { useEffect } from "react";
 import { CarrosselHorizontal } from "@/components/CarrosselHorizontal";
+import { statusDasLeiturasDo, statusNaEstante } from "@/lib/statusNaEstante";
 
 const formatDate = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }) : "—";
@@ -118,7 +119,7 @@ export default function PerfilPublico() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("usuario_livros")
-        .select("id,status,favorito,obra_id,edicao_id,obras(titulo_original,capa_padrao_url),edicoes(capa_url,num_paginas,titulo_edicao)")
+        .select("id,status,favorito,obra_id,edicao_id,obras(titulo_original,capa_padrao_url),edicoes(capa_url,num_paginas,titulo_edicao),usuario_leituras(status)")
         .eq("user_id", perfil!.user_id);
       if (error) console.error("[PerfilPublico] livros:", error.message);
       return data ?? [];
@@ -204,9 +205,11 @@ export default function PerfilPublico() {
   const username = perfil.username ? `@${perfil.username}` : "";
   const initials = nome.split(" ").map((n: string) => n[0]).slice(0, 2).join("").toUpperCase();
 
-  const concluidos = livros.filter((l: any) => l.status === "concluido" || l.status === "lido");
-  const lendo = livros.filter((l: any) => l.status === "lendo");
-  const queroLer = livros.filter((l: any) => l.status === "quero_ler");
+  // Mesma regra da estante: leitura em andamento manda (src/lib/statusNaEstante.ts).
+  const naEstante = (l: any) => statusNaEstante(l.status, statusDasLeiturasDo(l));
+  const concluidos = livros.filter((l: any) => naEstante(l) === "lido");
+  const lendo = livros.filter((l: any) => naEstante(l) === "lendo");
+  const queroLer = livros.filter((l: any) => naEstante(l) === "quero_ler");
   const favoritos = livros.filter((l: any) => l.favorito);
 
   const ownedMap = new Map(conquistas.map((c: any) => [c.conquista_id, c.desbloqueado_em]));

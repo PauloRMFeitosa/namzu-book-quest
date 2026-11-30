@@ -24,6 +24,7 @@ import { useStatsLeitura } from "@/hooks/useEstatisticas";
 import { MapaAtividades } from "@/components/perfil/MapaAtividades";
 import { SecaoConta } from "@/components/perfil/SecaoConta";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { statusDasLeiturasDo, statusNaEstante } from "@/lib/statusNaEstante";
 
 const CATEGORIAS = [
   { key: "leitura", label: "Leitura", emoji: "📚" },
@@ -73,7 +74,7 @@ const Perfil = () => {
     queryFn: async () => {
       const { data } = await supabase
         .from("usuario_livros")
-        .select("id,status,favorito,obra_id,edicao_id,obras(titulo_original,capa_padrao_url),edicoes(capa_url,num_paginas,titulo_edicao)")
+        .select("id,status,favorito,obra_id,edicao_id,obras(titulo_original,capa_padrao_url),edicoes(capa_url,num_paginas,titulo_edicao),usuario_leituras(status)")
         .eq("user_id", user!.id);
       return data ?? [];
     },
@@ -150,9 +151,11 @@ const Perfil = () => {
   });
 
   const ownedMap = new Map(minhasConquistas.map((c: any) => [c.conquista_id, c.desbloqueado_em]));
-  const concluidos = livros.filter((l: any) => l.status === "concluido" || l.status === "lido");
-  const lendo = livros.filter((l: any) => l.status === "lendo");
-  const queroLer = livros.filter((l: any) => l.status === "quero_ler");
+  // Mesma regra da estante: leitura em andamento manda (src/lib/statusNaEstante.ts).
+  const naEstante = (l: any) => statusNaEstante(l.status, statusDasLeiturasDo(l));
+  const concluidos = livros.filter((l: any) => naEstante(l) === "lido");
+  const lendo = livros.filter((l: any) => naEstante(l) === "lendo");
+  const queroLer = livros.filter((l: any) => naEstante(l) === "quero_ler");
   const favoritos = livros.filter((l: any) => l.favorito);
 
   // paginas_estimadas vem do RPC (usa COALESCE(num_paginas, 300) por livro concluído)
