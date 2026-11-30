@@ -47,7 +47,7 @@ describe("htmlDaPrevia", () => {
   it("sem capa usa a capa do livro; sem nenhuma, a imagem do NAMZU", () => {
     expect(htmlDaPrevia({ ...clube, imagem_capa_url: null }, "x-y-z")).toContain('og:image" content="https://exemplo.com/livro.jpg"');
     const semImagem = htmlDaPrevia({ ...clube, imagem_capa_url: null, livro_atual: null }, "x-y-z");
-    expect(semImagem).toMatch(/og:image" content="https:\/\/storage\.googleapis\.com\//);
+    expect(semImagem).toMatch(/og:image" content="https:\/\/namzu\.com\.br\/og-namzu\.jpg"/);
     expect(semImagem).toContain('twitter:card" content="summary"');
   });
 
