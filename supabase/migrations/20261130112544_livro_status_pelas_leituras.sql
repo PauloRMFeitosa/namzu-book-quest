@@ -1,5 +1,7 @@
 -- Status do livro na estante pelas leituras.
 --
+-- Aplicada no remoto em 30/11/2026 (versão 20261130112544).
+--
 -- O status do livro (usuario_livros.status) e o das leituras dele
 -- (usuario_leituras.status) eram mantidos à mão por cada tela, e alguns
 -- caminhos esqueciam de atualizar o livro. Resultado: livro concluído que

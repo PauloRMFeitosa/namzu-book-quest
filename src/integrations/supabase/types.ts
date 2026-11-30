@@ -4138,6 +4138,10 @@ export type Database = {
       seguir_usuario: { Args: { p_seguido_id: string }; Returns: undefined }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      status_do_livro_pelas_leituras: {
+        Args: { p_atual: string; p_usuario_livro_id: string }
+        Returns: string
+      }
       texto_similarity: {
         Args: { texto_a: string; texto_b: string }
         Returns: number
