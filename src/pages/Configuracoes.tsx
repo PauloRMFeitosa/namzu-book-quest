@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { LogOut, Settings2, FileText, ChevronRight } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FontSizeToggle } from "@/components/FontSizeToggle";
+import { PreferenciasDeNotificacao } from "@/components/configuracoes/PreferenciasDeNotificacao";
 
 const Configuracoes = () => {
   const { user, signOut } = useAuth();
@@ -83,6 +84,7 @@ const Configuracoes = () => {
           aria-label="Alternar perfil público ou privado"
         />
       </div>
+      <PreferenciasDeNotificacao email={user?.email ?? null} />
       <div className="card-soft p-4 flex flex-col gap-3">
         <div>
           <p className="text-xs text-muted-foreground">Aparência</p>

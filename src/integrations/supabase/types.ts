@@ -432,6 +432,7 @@ export type Database = {
       clube_metas_leitura: {
         Row: {
           aviso_enviado_em: string | null
+          aviso_final_enviado_em: string | null
           clube_id: string
           created_at: string
           data_limite: string
@@ -442,6 +443,7 @@ export type Database = {
         }
         Insert: {
           aviso_enviado_em?: string | null
+          aviso_final_enviado_em?: string | null
           clube_id: string
           created_at?: string
           data_limite: string
@@ -452,6 +454,7 @@ export type Database = {
         }
         Update: {
           aviso_enviado_em?: string | null
+          aviso_final_enviado_em?: string | null
           clube_id?: string
           created_at?: string
           data_limite?: string
@@ -2545,6 +2548,8 @@ export type Database = {
       notificacoes: {
         Row: {
           created_at: string | null
+          email_em: string | null
+          email_situacao: string | null
           id: string
           lida: boolean | null
           link_url: string | null
@@ -2556,6 +2561,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string | null
+          email_em?: string | null
+          email_situacao?: string | null
           id?: string
           lida?: boolean | null
           link_url?: string | null
@@ -2567,6 +2574,8 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          email_em?: string | null
+          email_situacao?: string | null
           id?: string
           lida?: boolean | null
           link_url?: string | null
@@ -3180,6 +3189,48 @@ export type Database = {
           preco_mensal_centavos?: number
           publicado?: boolean
           recursos?: string[]
+        }
+        Relationships: []
+      }
+      preferencias_notificacao: {
+        Row: {
+          atualizado_em: string
+          email: boolean
+          email_avisos: boolean
+          email_conversas: boolean
+          email_encontros: boolean
+          email_leitura_clube: boolean
+          email_lembretes: boolean
+          email_novos_membros: boolean
+          lembrete_leitura: string
+          lembrete_leitura_em: string | null
+          user_id: string
+        }
+        Insert: {
+          atualizado_em?: string
+          email?: boolean
+          email_avisos?: boolean
+          email_conversas?: boolean
+          email_encontros?: boolean
+          email_leitura_clube?: boolean
+          email_lembretes?: boolean
+          email_novos_membros?: boolean
+          lembrete_leitura?: string
+          lembrete_leitura_em?: string | null
+          user_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          email?: boolean
+          email_avisos?: boolean
+          email_conversas?: boolean
+          email_encontros?: boolean
+          email_leitura_clube?: boolean
+          email_lembretes?: boolean
+          email_novos_membros?: boolean
+          lembrete_leitura?: string
+          lembrete_leitura_em?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -3908,6 +3959,10 @@ export type Database = {
         Args: { p_codigo: string; p_user_id: string }
         Returns: undefined
       }
+      desligar_email_de_notificacoes: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
       desseguir_usuario: { Args: { p_seguido_id: string }; Returns: undefined }
       dispensar_avaliacao: {
         Args: { p_definitivo?: boolean; p_usuario_livro_id: string }
@@ -4021,6 +4076,10 @@ export type Database = {
           total_lidos: number
         }[]
       }
+      grupo_de_email_da_notificacao: {
+        Args: { p_tipo: string }
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -4077,6 +4136,20 @@ export type Database = {
       }
       meu_plano: { Args: never; Returns: Json }
       normalize_book_text: { Args: { input_text: string }; Returns: string }
+      notificacoes_email_pendentes: {
+        Args: { p_limite?: number }
+        Returns: {
+          created_at: string
+          email: string
+          id: string
+          link_url: string
+          mensagem: string
+          nome: string
+          tipo: string
+          titulo: string
+          user_id: string
+        }[]
+      }
       participa_do_clube: {
         Args: { p_clube_id: string; p_user_id: string }
         Returns: boolean
@@ -4119,7 +4192,12 @@ export type Database = {
       pode_ver_leituras_de: { Args: { p_dono: string }; Returns: boolean }
       processar_avisos_meta_clube: { Args: never; Returns: number }
       processar_lembretes_encontro: { Args: never; Returns: number }
+      processar_lembretes_leitura: { Args: never; Returns: number }
       processar_lembretes_meta_diaria_inapp: { Args: never; Returns: number }
+      quer_email_do_grupo: {
+        Args: { p_grupo: string; p_user_id: string }
+        Returns: boolean
+      }
       recalcular_meus_matches: { Args: never; Returns: undefined }
       refresh_ranking: { Args: never; Returns: undefined }
       registrar_leitura_rapida: {
