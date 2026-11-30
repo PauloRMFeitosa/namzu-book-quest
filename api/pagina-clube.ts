@@ -90,7 +90,7 @@ export function htmlDaPrevia(clube: ClubeDaPrevia | null, endereco: string | nul
 <meta property="og:title" content="${e(titulo)}">
 <meta property="og:description" content="${e(descricao)}">
 <meta property="og:image" content="${e(imagem)}">${desenhada ? `
-<meta property="og:image:type" content="image/png">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">` : ""}
 <meta name="twitter:card" content="${capa ? "summary_large_image" : "summary"}">

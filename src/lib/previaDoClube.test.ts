@@ -42,6 +42,7 @@ describe("htmlDaPrevia", () => {
     expect(html).toContain('<meta property="og:description" content="Um clube para ler autoras brasileiras.">');
     expect(html).toContain(`<meta property="og:image" content="https://namzu.com.br/api/previa-clube-imagem?endereco=leitoras-do-cariri&amp;v=${versaoDaPrevia(clube)}">`);
     expect(html).toContain('<meta property="og:image:width" content="1200">');
+    expect(html).toContain('<meta property="og:image:type" content="image/jpeg">');
     expect(html).toContain('<meta property="og:url" content="https://namzu.com.br/c/leitoras-do-cariri">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   });

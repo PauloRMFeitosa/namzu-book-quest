@@ -71,6 +71,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- A página da prévia do clube informava a imagem desenhada como PNG; ela é JPEG.
 - **Capa do clube guardada como texto:** o envio ia para um bucket que não aceita envio do app e, ao falhar, a imagem inteira (até 350 KB) ficava gravada no clube. Pesava as listas de clubes e a página pública, e a prévia do WhatsApp não mostrava a capa. Agora a capa vai para o bucket `Clubes` já reduzida para até 1200x750; o bucket aceita só imagem de até 2 MB e o banco recusa capa como texto (migração `clube_capa_no_bucket`). As 5 capas existentes foram convertidas.
 - **Data da última atualização na página da leitura:** mostrava a data em que a sessão de leitura começou, e não a do registro mais recente. Um progresso registrado hoje numa sessão aberta em setembro aparecia como "15 de set.". Agora vale a data do último registro de progresso.
 - **"Algo deu errado" depois de publicar uma versão nova:** quem estava com o app aberto via a tela de erro por um instante antes da recarga automática. A página agora fica carregando até recarregar (`src/lib/carregarPagina.ts`).
