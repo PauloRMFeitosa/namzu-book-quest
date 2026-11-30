@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- **Remover ou abandonar uma leitura:** no fim da página da leitura em andamento, "Remover leitura" quando nada foi registrado (a leitura é apagada e o livro volta para Quero ler, ou sai da estante, se a pessoa escolher) e "Abandonar leitura" quando já há algum registro (progresso, citação, anotação, pré-leitura). A leitura abandonada guarda tudo, mostra a data em que foi abandonada e pode ser retomada. A estante ganhou o filtro "Abandonados". Lógica em `src/lib/encerrarLeitura.ts`.
 - **Guia de uso no blog:** post "Como usar o NAMZU: do cadastro ao primeiro encontro do seu clube de leitura", com o passo a passo ilustrado de criar a conta, criar o clube, convidar os membros e acompanhar a leitura. As imagens usam um clube de exemplo com membros fictícios e ficam em `apps/blog/public/img/guia-namzu/`. O blog ganhou a classe `print` para mostrar prints de celular dentro dos posts.
 - **Grupo do clube:** o organizador guarda o link do grupo do WhatsApp ou do Telegram em Painel > Comunicação, e os membros ativos veem o botão "Entrar no grupo" na página do clube. O link fica em tabela própria (`clube_grupos`, migração `clube_grupo`) e só quem faz parte do clube lê.
 - **Enviar no WhatsApp:** ao lado de cada "Copiar para o grupo" (lembrete do encontro, meta da semana, votação de data e avisos), um botão abre o WhatsApp com a mensagem pronta.
@@ -69,6 +70,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- **Leituras demorando a atualizar:** o que a pessoa registrava (progresso, conclusão, abandono) podia levar minutos para aparecer, no mesmo aparelho e em outro, mesmo recarregando a página, porque o app guardava as consultas por 5 minutos e não buscava de novo ao abrir a tela. Agora as telas de leitura buscam de novo ao abrir, ao voltar para o app e ao reconectar, e o progresso registrado em outro aparelho chega pelo Realtime. O resto do app segue com o padrão de 5 minutos.
 - **Lista desatualizada depois de criar:** ao criar um encontro, a lista de encontros (no painel e na página do clube) continuava mostrando a versão antiga por vários minutos, porque a criação passou a acontecer em outra página e a lista não era buscada de novo ao voltar. O mesmo valia para canal, conteúdo, microgrupo e para o clube novo em "Meu clube". Agora a lista é buscada de novo na hora.
 - **Acervo pela metade.** A Busca e a página "Adicionar obra à trilha" carregavam só 500 das 1.024 obras do acervo; metade dos livros não aparecia para escolher. O acervo passa a ser buscado inteiro, em páginas.
 - **Clube no celular:** na aba Membros, o ranking com nomes compridos passava da borda da tela e levava a liga semanal junto; na aba Microgrupos, o título e os botões não cabiam na mesma linha. Os nomes agora são cortados com reticências e o cabeçalho de Microgrupos quebra em duas linhas.

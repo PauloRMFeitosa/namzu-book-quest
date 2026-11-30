@@ -12,6 +12,7 @@ import { LogoNamzu } from "@/components/LogoNamzu";
 import { InstallPWAButton } from "@/components/InstallPWAButton";
 import { useNotificacoesTotal } from "@/hooks/useNotificacoesTotal";
 import { useConquistaRealtime } from "@/hooks/useConquistaRealtime";
+import { useLeiturasAoVivo } from "@/hooks/leituras/useLeiturasAoVivo";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { AbasMinhaLeitura } from "@/components/leituras/AbasMinhaLeitura";
 import { destinoAoSair, destinoAtivo, itensVisiveisFoco, mostraAbasMinhaLeitura, type DestinoFoco } from "@/lib/navegacao";
@@ -50,6 +51,7 @@ export const AppLayout = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
   const totalNotificacoes = useNotificacoesTotal();
   useConquistaRealtime(); // Realtime: toast ao desbloquear conquista
+  useLeiturasAoVivo(); // Realtime: leitura registrada em outro aparelho aparece aqui
 
   // Fase 2: com a flag ligada, o menu tem três destinos e o "Mais" some
   // (o que estava nele passa para a seção Conta do Perfil).

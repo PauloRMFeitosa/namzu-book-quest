@@ -43,6 +43,9 @@ Gravados por `registrarEvento` em `src/services/analytics.ts`. Só usuário loga
 | `grupo_do_clube_definido` | Organizador salvou ou removeu o link do grupo do clube | `removido`: `true` ou `false` |
 | `grupo_do_clube_aberto` | Membro tocou em "Entrar no grupo" | `tipo`: `whatsapp` ou `telegram` |
 | `imagem_compartilhada` | Organizador baixou ou compartilhou a imagem do encontro ou da trilha, ou enviou só a mensagem | `tipo`: `encontro` ou `trilha`. `formato`: `feed` ou `stories`. `canal`: `compartilhar`, `baixar` ou `whatsapp_texto` |
+| `leitura_removida` | Pessoa removeu uma leitura sem registros | `tirou_da_estante`: `true` ou `false` |
+| `leitura_abandonada` | Pessoa abandonou uma leitura com registros | |
+| `leitura_retomada` | Pessoa retomou uma leitura abandonada | |
 
 Regras para evento novo:
 

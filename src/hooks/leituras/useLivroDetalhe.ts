@@ -10,6 +10,8 @@ export type LeituraFull = {
   created_at: string | null;
   /** agregado via leitura_progresso */
   paginas_lidas: number | null;
+  /** Quantos registros de progresso a sessão tem (leitura_progresso). */
+  registros_progresso: number;
   percentual_lido: number | null;
   leitura_pre: { intencao: string; dominio_previo: string | null; observacao: string | null } | null;
   leitura_conteudo: { id: string; resumo: string | null; conceito_principal: string | null }[];
@@ -87,6 +89,7 @@ export function useLivroDetalhe(usuarioLeituraId: string | undefined) {
           created_at: l.created_at,
           paginas_lidas,
           percentual_lido,
+          registros_progresso: progressos.length,
           leitura_pre: Array.isArray(l.leitura_pre) ? l.leitura_pre[0] ?? null : l.leitura_pre,
           leitura_conteudo: l.leitura_conteudo ?? [],
           leitura_citacoes: l.leitura_citacoes ?? [],

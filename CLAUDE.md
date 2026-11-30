@@ -69,6 +69,8 @@ VITE_SUPABASE_PUBLISHABLE_KEY=
 
 O `QueryClient` em `App.tsx` define padrões globais: `staleTime: 5min`, `gcTime: 30min`, `refetchOnWindowFocus/Reconnect/Mount: false`, `retry: 1`. Esses valores são intencionais — alterá-los causará requisições excessivas ao Supabase.
 
+Exceção: as telas de leitura (Minhas leituras, página da leitura, estante, página da obra) buscam de novo ao abrir, ao voltar para o app e ao reconectar, e recebem pelo Realtime o progresso registrado em outro aparelho. As chaves ficam em `CHAVES_DE_LEITURA` (`src/lib/consultasDeLeitura.ts`) e a escuta em `useLeiturasAoVivo`, montado no `AppLayout`. Consulta nova dessas telas entra na lista; não amplie a exceção para o resto do app sem medir.
+
 ### Feature Flags
 
 As flags são armazenadas na tabela `app_settings` do Supabase e lidas via `useFeatureFlags()`. A lista completa de chaves válidas é a union `FeatureFlagKey` em `src/hooks/useFeatureFlags.ts`. Admins ignoram todas as flags. Ao adicionar uma nova funcionalidade controlada por flag:

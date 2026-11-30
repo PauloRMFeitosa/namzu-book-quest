@@ -29,7 +29,10 @@ export type EventoProduto =
   | "roteiro_dispensado"
   | "grupo_do_clube_definido"
   | "grupo_do_clube_aberto"
-  | "imagem_compartilhada";
+  | "imagem_compartilhada"
+  | "leitura_removida"
+  | "leitura_abandonada"
+  | "leitura_retomada";
 
 type ValorProp = string | number | boolean | null;
 

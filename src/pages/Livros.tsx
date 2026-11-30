@@ -47,7 +47,7 @@ import {
 } from "@/components/ui/select";
 import { invalidateLeituras } from "@/lib/queryInvalidation";
 
-type Filtro = "todos" | "lendo" | "quero_ler" | "lido" | "relendo" | "favoritos";
+type Filtro = "todos" | "lendo" | "quero_ler" | "lido" | "relendo" | "abandonado" | "favoritos";
 type Ordenacao = "recentes" | "titulo_asc" | "titulo_desc" | "autor_asc";
 type ViewMode = "grade" | "lista";
 
@@ -182,6 +182,7 @@ const Livros = () => {
     quero_ler: data.filter((l: any) => l.statusEfetivo === "quero_ler").length,
     lido: data.filter((l: any) => l.statusEfetivo === "lido").length,
     relendo: data.filter((l: any) => l.statusEfetivo === "relendo").length,
+    abandonado: data.filter((l: any) => l.statusEfetivo === "abandonado").length,
     favoritos: data.filter((l: any) => !!l.favorito).length,
   };
 
@@ -247,6 +248,7 @@ const Livros = () => {
     { key: "relendo", label: "Relendo" },
     { key: "quero_ler", label: "Quero ler" },
     { key: "lido", label: "Lidos" },
+    { key: "abandonado", label: "Abandonados" },
     { key: "favoritos", label: "Favoritos" },
   ];
 
@@ -487,7 +489,7 @@ const Livros = () => {
 
       {/* ── Status tabs ── */}
       <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1 no-scrollbar">
-        {chips.map((c) => {
+        {chips.filter((c) => c.key !== "abandonado" || counts.abandonado > 0 || filtro === "abandonado").map((c) => {
           const ativo = filtro === c.key;
           return (
             <button

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, BookMarked, CheckCircle2, Timer } from "lucide-react";
+import { BookOpen, BookMarked, BookX, CheckCircle2, Loader2, RotateCcw, Timer } from "lucide-react";
 import { LivroDetalhe, calcularProgresso } from "@/hooks/leituras/useLivroDetalhe";
 import { ProgressoBar } from "@/components/leituras/ProgressoBar";
 import { ReadingProgressModal } from "@/components/leituras/ReadingProgressModal";
@@ -7,6 +7,7 @@ import { ConcluirLeituraDialog } from "@/components/leituras/ConcluirLeituraDial
 import { getSessoes } from "@/hooks/leituras/useContainerLeitura";
 import { Button } from "@/components/ui/button";
 import { useConcluirLeitura } from "@/hooks/leituras/useConcluirLeitura";
+import { useRetomarLeitura } from "@/hooks/leituras/useEncerrarLeitura";
 import { useSessaoAtiva } from "@/stores/sessaoAtivaStore";
 import { iniciarLeitura } from "@/hooks/leituras/useLeituraActions";
 import { useAuth } from "@/hooks/useAuth";
@@ -26,6 +27,9 @@ export const ProgressoBlock = ({ livro }: { livro: LivroDetalhe }) => {
   const [iniciando, setIniciando] = useState(false);
   const concluirLeitura = useConcluirLeitura();
   const concluido = livro.status === "concluido";
+  const abandonado = livro.status === "abandonado";
+  const emAndamento = !concluido && !abandonado;
+  const retomar = useRetomarLeitura();
   const { sessao, abrirModal, iniciar } = useSessaoAtiva();
   const { user } = useAuth();
 
@@ -68,7 +72,7 @@ export const ProgressoBlock = ({ livro }: { livro: LivroDetalhe }) => {
         <h2 className="text-sm font-semibold">Progresso</h2>
       </div>
 
-      {!concluido && (
+      {emAndamento && (
         <div className="flex gap-2">
           <Button
             size="sm"
@@ -91,6 +95,26 @@ export const ProgressoBlock = ({ livro }: { livro: LivroDetalhe }) => {
         </span>
       )}
 
+      {abandonado && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl bg-muted/60 p-3">
+          <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5 flex-1">
+            <BookX className="w-4 h-4 shrink-0" />
+            Você abandonou esta leitura
+            {livro.data_fim ? ` em ${new Date(`${livro.data_fim.slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR")}` : ""}.
+          </span>
+          <Button
+            size="sm"
+            className="rounded-xl h-9 gap-1.5"
+            disabled={retomar.isPending}
+            onClick={() =>
+              retomar.mutate({ usuarioLeituraId: livro.id, usuarioLivroId: livro.usuario_livro_id, clubeId: livro.clube_id })
+            }
+          >
+            {retomar.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />} Retomar leitura
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Página atual</span>
@@ -109,7 +133,7 @@ export const ProgressoBlock = ({ livro }: { livro: LivroDetalhe }) => {
 
       <ProgressoBar {...progresso} />
 
-      {!concluido && (
+      {emAndamento && (
         <Button variant="outline" className="w-full rounded-xl h-9" onClick={() => setOpenConcluir(true)}>
           <CheckCircle2 className="w-4 h-4" /> Concluir leitura
         </Button>
