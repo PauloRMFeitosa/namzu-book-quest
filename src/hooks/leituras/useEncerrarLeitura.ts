@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { statusDoLivro } from "@/lib/encerrarLeitura";
+import { invalidarConsultasDeLeitura } from "@/lib/consultasDeLeitura";
 import { invalidateLeituras } from "@/lib/queryInvalidation";
 import { registrarEvento } from "@/services/analytics";
 
@@ -38,6 +39,7 @@ function useAtualizarListas() {
     }
     qc.invalidateQueries({ queryKey: ["livro-detalhe", alvo.usuarioLeituraId], refetchType: "all" });
     if (alvo.clubeId) qc.invalidateQueries({ queryKey: ["clube-leituras", alvo.clubeId], refetchType: "all" });
+    invalidarConsultasDeLeitura(qc);
     invalidateLeituras(qc);
   };
 }

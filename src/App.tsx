@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { QueryClient, QueryCache } from "@tanstack/react-query";
 import { registrarErro } from "@/services/monitoramento";
 import { enderecoDoHost } from "@/lib/enderecoClube";
+import { aplicarPadraoDasConsultasDeLeitura } from "@/lib/consultasDeLeitura";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -72,6 +73,10 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Exceção ao padrão acima: as telas de leitura buscam de novo ao abrir e ao
+// voltar para o app (src/lib/consultasDeLeitura.ts).
+aplicarPadraoDasConsultasDeLeitura(queryClient);
 
 const persister = createSyncStoragePersister({
   storage: window.localStorage,
