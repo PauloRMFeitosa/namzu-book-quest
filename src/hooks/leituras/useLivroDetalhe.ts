@@ -12,6 +12,8 @@ export type LeituraFull = {
   paginas_lidas: number | null;
   /** Quantos registros de progresso a sessão tem (leitura_progresso). */
   registros_progresso: number;
+  /** Data do registro de progresso mais recente da sessão (leitura_progresso.data_registro). */
+  ultimo_registro: string | null;
   percentual_lido: number | null;
   leitura_pre: { intencao: string; dominio_previo: string | null; observacao: string | null } | null;
   leitura_conteudo: { id: string; resumo: string | null; conceito_principal: string | null }[];
@@ -67,7 +69,7 @@ export function useLivroDetalhe(usuarioLeituraId: string | undefined) {
           leitura_aplicacoes(id, descricao, plano_acao),
           leitura_links(id, tipo, url, descricao),
           leitura_tags(tag_id, tags(id, nome)),
-          leitura_progresso(paginas_lidas, percentual_lido)
+          leitura_progresso(paginas_lidas, percentual_lido, data_registro)
         `)
         .eq("usuario_leitura_id", usuarioLeituraId!)
         .order("created_at", { ascending: true });
@@ -90,6 +92,10 @@ export function useLivroDetalhe(usuarioLeituraId: string | undefined) {
           paginas_lidas,
           percentual_lido,
           registros_progresso: progressos.length,
+          ultimo_registro: progressos.reduce(
+            (maior: string | null, p: any) => (p.data_registro && (!maior || p.data_registro > maior) ? p.data_registro : maior),
+            null,
+          ),
           leitura_pre: Array.isArray(l.leitura_pre) ? l.leitura_pre[0] ?? null : l.leitura_pre,
           leitura_conteudo: l.leitura_conteudo ?? [],
           leitura_citacoes: l.leitura_citacoes ?? [],
@@ -153,6 +159,20 @@ export function useLivroDetalhe(usuarioLeituraId: string | undefined) {
       };
     },
   });
+}
+
+/**
+ * Quando o progresso foi registrado pela última vez. Um registro novo pode
+ * entrar numa sessão antiga, então vale a data do registro, não a da sessão.
+ */
+export function ultimaAtualizacao(livro: Pick<LivroDetalhe, "leituras"> | null | undefined): string | null {
+  let maior: string | null = null;
+  for (const s of livro?.leituras ?? []) {
+    if (s.tipo !== "leitura") continue;
+    const data = s.ultimo_registro ?? (s.registros_progresso ? s.created_at : null);
+    if (data && (!maior || new Date(data) > new Date(maior))) maior = data;
+  }
+  return maior;
 }
 
 export function calcularProgresso(livro: LivroDetalhe | null | undefined) {

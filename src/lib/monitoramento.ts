@@ -43,6 +43,10 @@ const RUIDOS = [
   /Load failed/i, // sem rede no Safari
   /AbortError/i, // pedido cancelado ao sair da tela
   /JWT expired/i, // sessão vencida; o app renova
+  // Atualização em segundo plano de uma consulta guardada no aparelho cuja tela
+  // ainda não abriu nesta visita; ela busca de novo quando a tela abre.
+  /^Missing queryFn/,
+  /setPhotoOptions failed/i, // câmera do Chrome no Android ao desligar o leitor de código de barras
 ];
 
 /** Erros que não dizem nada sobre defeito do app: sem rede, extensão do navegador, versão trocada. */

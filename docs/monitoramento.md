@@ -17,7 +17,7 @@ Cada registro guarda: mensagem técnica, pilha de execução, tela (rota sem ids
 
 - Erros de quem não está logado.
 - Texto digitado pela pessoa, e parâmetros da URL.
-- Ruído: falta de rede, pedido cancelado, sessão vencida, versão trocada durante a navegação, extensões do navegador. A lista está em `src/lib/monitoramento.ts` (`ehRuido`).
+- Ruído: falta de rede, pedido cancelado, sessão vencida, versão trocada durante a navegação, extensões do navegador, atualização em segundo plano de tela que ainda não abriu e falha interna da câmera do Chrome no Android. A lista está em `src/lib/monitoramento.ts` (`ehRuido`).
 - Erros de mutação já tratados na tela com aviso (toast), como "nome obrigatório".
 
 ## Limites

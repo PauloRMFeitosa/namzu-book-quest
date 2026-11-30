@@ -70,6 +70,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- **Data da última atualização na página da leitura:** mostrava a data em que a sessão de leitura começou, e não a do registro mais recente. Um progresso registrado hoje numa sessão aberta em setembro aparecia como "15 de set.". Agora vale a data do último registro de progresso.
+- **"Algo deu errado" depois de publicar uma versão nova:** quem estava com o app aberto via a tela de erro por um instante antes da recarga automática. A página agora fica carregando até recarregar (`src/lib/carregarPagina.ts`).
+- **Câmera ligada depois de fechar o leitor de código de barras:** se a janela fechava antes de a câmera ligar, ela continuava ligada.
+- **Monitoramento:** deixam de ser registrados a atualização em segundo plano de telas que ainda não foram abertas na visita ("Missing queryFn") e a falha interna da câmera do Chrome no Android.
 - **Perfil e estante mostravam livros diferentes em "Lendo":** o perfil olhava só o status do livro e a estante, as leituras. Livro relido aparecia em Concluídos no perfil, e livro com leitura concluída continuava em Lendo. As duas telas (e o perfil público) passam a usar a mesma regra (`src/lib/statusNaEstante.ts`), e o perfil atualiza na hora junto com as telas de leitura.
 - **Status do livro sempre de acordo com as leituras:** um gatilho no banco acerta o status do livro na estante quando uma leitura é criada, concluída, abandonada ou apagada, e os livros que já estavam desencontrados foram acertados sem gerar XP nem notificação (migração `livro_status_pelas_leituras`). O livro marcado como lido não volta para "lendo" na releitura.
 - **Leituras demorando a atualizar:** o que a pessoa registrava (progresso, conclusão, abandono) podia levar minutos para aparecer, no mesmo aparelho e em outro, mesmo recarregando a página, porque o app guardava as consultas por 5 minutos e não buscava de novo ao abrir a tela. Agora as telas de leitura buscam de novo ao abrir, ao voltar para o app e ao reconectar, e o progresso registrado em outro aparelho chega pelo Realtime. O resto do app segue com o padrão de 5 minutos.

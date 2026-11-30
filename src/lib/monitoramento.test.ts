@@ -40,6 +40,8 @@ describe("ehRuido", () => {
       "Failed to fetch dynamically imported module: https://x/assets/a.js",
       "AbortError: The user aborted a request.",
       "JWT expired [PGRST301]",
+      `Missing queryFn: '["livro-detalhe","b67d4e4c-4ca9-4685-a6cd-74dbf96cdc09"]'`,
+      "UnknownError: setPhotoOptions failed",
     ]) {
       expect(ehRuido({ mensagem, pilha: null })).toBe(true);
     }

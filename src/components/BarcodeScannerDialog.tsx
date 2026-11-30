@@ -47,8 +47,13 @@ export const BarcodeScannerDialog = ({ open, onOpenChange, onDetected }: Props) 
             }
           }
         );
+        // A janela pode ter fechado enquanto a câmera ligava: desliga na hora.
+        if (cancelled) {
+          controls.stop();
+          return;
+        }
         controlsRef.current = controls;
-        if (!cancelled) setStarting(false);
+        setStarting(false);
       } catch (e: any) {
         if (!cancelled) {
           setError(e?.message || "Não foi possível acessar a câmera");
