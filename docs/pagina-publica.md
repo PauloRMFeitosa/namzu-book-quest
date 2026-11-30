@@ -56,7 +56,14 @@ Ao colar o link do clube no WhatsApp, Telegram, Facebook, LinkedIn e parecidos, 
 - O app é montado no navegador, então o robô que busca a prévia só veria o título genérico. O `vercel.json` manda os pedidos desses robôs para a função `api/pagina-clube.ts`, que lê a página pública no banco e responde uma página pequena com esses dados.
 - Vale para `namzu.com.br/c/<endereco>` e para `<endereco>.namzu.com.br`.
 - Quem é robô é decidido pelo `user-agent`. Navegador de gente e o robô do Google não passam pela função.
-- Imagem da prévia: a capa do clube; sem capa, a capa do livro atual; sem nenhuma, a imagem do NAMZU.
+- Imagem da prévia: com capa, uma imagem desenhada na hora com a foto do clube no alto e uma faixa com o logo, o nome do clube, o link da página pública e a marca do NAMZU (o número de membros só aparece a partir de 10). Sem capa, a capa do livro atual; sem nenhuma, a imagem do NAMZU (`public/og-namzu.jpg`).
+- A imagem desenhada vem de `api/previa-clube-imagem.ts` (função Node do Vercel): o desenho está em `api/_previaImagem.ts`, o `satori` transforma em SVG com as fontes de `public/og/` e o `sharp` entrega JPEG de uns 100 KB. Em PNG passaria de 1 MB, e o WhatsApp não mostra prévia tão pesada. O endereço da imagem leva uma versão que muda com a capa, o nome e os membros (a partir de 10), então não há arquivo para refazer: trocou a capa, a prévia nova sai sozinha. Cada versão fica guardada no Vercel por uma semana.
+
+### Capa do clube
+
+- A capa é recortada em 16:10 no editor e salva em JPEG de até 1200x750 (sem ampliar foto pequena), no bucket `Clubes`, em `capas/<usuario>/` (`src/lib/capaDoClube.ts`). A foto enviada pode ter até 10 MB; o que vai para o bucket fica em uns 100 a 200 KB.
+- O bucket `Clubes` aceita só JPEG, PNG ou WEBP de até 2 MB, e o banco recusa capa guardada como texto (`data:`), que era o que acontecia quando o envio falhava (migração `clube_capa_no_bucket`). As 5 capas antigas foram passadas para o bucket em 30/11/2026.
+- Ao trocar a capa, o arquivo antigo fica no bucket. Ainda não há limpeza automática.
 - A função roda na borda do Vercel (`runtime: "edge"`), para responder rápido: o WhatsApp desiste da prévia quando a resposta demora e mostra só o endereço.
 - A resposta fica guardada por 5 minutos e, depois disso, a cópia guardada ainda é servida na hora, por até um dia, enquanto uma nova é buscada. Além disso, o WhatsApp guarda a prévia de um link por conta própria: depois de mudar a capa ou a descrição, a prévia antiga pode continuar aparecendo por um tempo em conversas onde o link já foi colado.
 - Clube com a página desligada ou endereço que não existe mostram a prévia genérica do NAMZU.

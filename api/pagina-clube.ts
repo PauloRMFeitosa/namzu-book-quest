@@ -10,7 +10,7 @@
 // como o Vercel empacota os arquivos de `src/`.
 
 const RAIZ = "namzu.com.br";
-const IMAGEM_PADRAO = "https://namzu.com.br/og-namzu.jpg";
+export const IMAGEM_PADRAO = "https://namzu.com.br/og-namzu.jpg";
 const FORMATO_DO_ENDERECO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export interface ClubeDaPrevia {
@@ -42,7 +42,24 @@ export function descricaoDaPrevia(clube: ClubeDaPrevia): string {
 }
 
 /** Só aceita imagem em https, que é o que as redes mostram. */
-const imagemSegura = (url: string | null | undefined) => (url && /^https:\/\//i.test(url) ? url : null);
+export const imagemSegura = (url: string | null | undefined) => (url && /^https:\/\//i.test(url) ? url : null);
+
+/**
+ * Versão da imagem de prévia: muda quando a capa, o nome ou os membros mudam.
+ * Vai no endereço da imagem para o WhatsApp buscar a nova em vez da guardada.
+ */
+export function versaoDaPrevia(clube: ClubeDaPrevia): string {
+  // Os membros só entram a partir de 10, como na imagem (api/_previaImagem.ts).
+  const membros = (clube.membros ?? 0) >= 10 ? clube.membros : "";
+  const texto = `${clube.imagem_capa_url ?? ""}|${clube.nome}|${membros}`;
+  let hash = 5381;
+  for (let i = 0; i < texto.length; i++) hash = ((hash << 5) + hash + texto.charCodeAt(i)) >>> 0;
+  return hash.toString(36);
+}
+
+/** Endereço da imagem desenhada com a capa do clube (api/previa-clube-imagem.ts). */
+export const imagemDesenhada = (clube: ClubeDaPrevia, endereco: string) =>
+  `https://${RAIZ}/api/previa-clube-imagem?endereco=${encodeURIComponent(endereco)}&v=${versaoDaPrevia(clube)}`;
 
 /** Página da prévia. Sem clube, sai a prévia genérica do NAMZU. */
 export function htmlDaPrevia(clube: ClubeDaPrevia | null, endereco: string | null): string {
@@ -50,7 +67,10 @@ export function htmlDaPrevia(clube: ClubeDaPrevia | null, endereco: string | nul
   const titulo = clube ? `${clube.nome} · Clube de leitura` : "NAMZU · Clubes de leitura";
   const descricao = clube ? descricaoDaPrevia(clube) : "Organize o seu clube de leitura: livros, encontros e conversas em um só lugar.";
   const capa = clube ? imagemSegura(clube.imagem_capa_url) : null;
-  const imagem = capa ?? (clube ? imagemSegura(clube.livro_atual?.capa_url) : null) ?? IMAGEM_PADRAO;
+  // Com capa, a imagem é desenhada com a foto do clube e a marca do NAMZU.
+  // Sem capa, vale a capa do livro atual; sem nenhuma, a imagem padrão.
+  const desenhada = !!(capa && endereco);
+  const imagem = desenhada ? imagemDesenhada(clube, endereco) : (clube ? imagemSegura(clube.livro_atual?.capa_url) : null) ?? IMAGEM_PADRAO;
   // Quem não é robô e cair aqui vai para o app. O parâmetro tira o pedido desta função.
   const paraOApp = `${url}${url.includes("?") ? "&" : "?"}app=1`;
   const e = escaparHtml;
@@ -69,7 +89,10 @@ export function htmlDaPrevia(clube: ClubeDaPrevia | null, endereco: string | nul
 <meta property="og:url" content="${e(url)}">
 <meta property="og:title" content="${e(titulo)}">
 <meta property="og:description" content="${e(descricao)}">
-<meta property="og:image" content="${e(imagem)}">
+<meta property="og:image" content="${e(imagem)}">${desenhada ? `
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">` : ""}
 <meta name="twitter:card" content="${capa ? "summary_large_image" : "summary"}">
 <meta name="twitter:title" content="${e(titulo)}">
 <meta name="twitter:description" content="${e(descricao)}">

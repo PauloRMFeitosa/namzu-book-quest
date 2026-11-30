@@ -71,6 +71,8 @@
     "recharts": "^2.15.4",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "satori": "0.63.2",
+    "sharp": "0.35.5",
     "sonner": "^1.7.4",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
