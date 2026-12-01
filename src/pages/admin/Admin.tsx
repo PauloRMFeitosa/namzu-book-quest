@@ -7,6 +7,7 @@ import {
   ClipboardList,
   CreditCard,
   Eye,
+  PackagePlus,
   Flag,
   Gamepad2,
   Globe,
@@ -27,6 +28,7 @@ import { ConquistasTab } from "./tabs/ConquistasTab";
 import { DenunciasTab } from "./tabs/DenunciasTab";
 import { ErrosAppTab } from "./tabs/ErrosAppTab";
 import { GamificacaoTab } from "./tabs/GamificacaoTab";
+import { ImportacaoTab } from "./tabs/ImportacaoTab";
 import { JobsTab } from "./tabs/JobsTab";
 import { LivrosTab } from "./tabs/LivrosTab";
 import { MapeamentoGenerosTab } from "./tabs/MapeamentoGenerosTab";
@@ -62,6 +64,7 @@ const GRUPOS: GrupoDoPainel[] = [
     secoes: [
       { chave: "livros", rotulo: "Livros", descricao: "Obras e edições do acervo.", icone: BookOpen },
       { chave: "autores", rotulo: "Autores", descricao: "Autores do acervo.", icone: User },
+      { chave: "importacao", rotulo: "Importar livros", descricao: "Cargas por editora, autor ou gênero, e a importação diária do acervo.", icone: PackagePlus },
       { chave: "saude", rotulo: "Saúde do catálogo", descricao: "Obras sem capa, sem autor ou sem gênero.", icone: HeartPulse },
       { chave: "wikidata-obras", rotulo: "Wikidata: obras", descricao: "Conferência de obras com o Wikidata.", icone: Globe },
       { chave: "wikidata-autores", rotulo: "Wikidata: autores", descricao: "Conferência de autores com o Wikidata.", icone: Globe },
@@ -128,6 +131,7 @@ const Admin = () => {
           {atual.chave === "erros-app" && <ErrosAppTab />}
           {atual.chave === "livros" && <LivrosTab />}
           {atual.chave === "autores" && <AutoresTab />}
+          {atual.chave === "importacao" && <ImportacaoTab />}
           {atual.chave === "saude" && <SaudeCatalogoTab />}
           {atual.chave === "wikidata-obras" && <WikidataObrasTab />}
           {atual.chave === "wikidata-autores" && <WikidataAutoresTab />}

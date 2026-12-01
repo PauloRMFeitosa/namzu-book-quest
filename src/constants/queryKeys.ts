@@ -23,6 +23,8 @@ export const queryKeys = {
     painel: (dias: number) => ["admin-painel", dias] as const,
     planos: ["admin-planos"] as const,
     planosOrganizadores: ["admin-planos-organizadores"] as const,
+    cargasAcervo: ["admin-cargas-acervo"] as const,
+    importacaoHoje: ["admin-importacao-hoje"] as const,
   },
   acervo: {
     obras: ["acervo-obras"] as const,

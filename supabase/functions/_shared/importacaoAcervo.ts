@@ -91,14 +91,22 @@ export interface Candidato {
   leituras: number;
 }
 
-/** Converte a resposta da busca do Open Library em candidatos com edição brasileira. */
+/**
+ * Converte a resposta da busca do Open Library em candidatos com edição
+ * brasileira. Quando a busca traz a edição que bateu com o filtro
+ * (`editions.docs`), usa o ISBN e o título dela: numa carga por editora, é a
+ * edição daquela editora, já com o título em português.
+ */
 export function candidatosDoOpenLibrary(docs: unknown): Candidato[] {
   if (!Array.isArray(docs)) return [];
   const vistos = new Set<string>();
   const lista: Candidato[] = [];
   for (const d of docs as Record<string, unknown>[]) {
-    const isbn13 = isbnBrasileiro(d?.isbn);
-    const titulo = String(d?.title ?? "").trim();
+    const edicao = ((d?.editions as Record<string, unknown> | undefined)?.docs as Record<string, unknown>[] | undefined)?.[0];
+    const isbnDaEdicao = isbnBrasileiro(edicao?.isbn);
+    const isbn13 = isbnDaEdicao ?? isbnBrasileiro(d?.isbn);
+    const tituloDaEdicao = isbnDaEdicao ? String(edicao?.title ?? "").trim() : "";
+    const titulo = tituloDaEdicao || String(d?.title ?? "").trim();
     if (!isbn13 || !titulo || vistos.has(isbn13)) continue;
     vistos.add(isbn13);
     const ano = Number(d?.first_publish_year);
@@ -114,16 +122,106 @@ export function candidatosDoOpenLibrary(docs: unknown): Candidato[] {
   return lista;
 }
 
+const CAMPOS_DA_BUSCA =
+  "key,title,author_name,first_publish_year,readinglog_count,isbn,editions,editions.isbn,editions.title,editions.publisher";
+
 export function urlMaisLidosOpenLibrary(pagina: number, porPagina = 100): string {
   const params = new URLSearchParams({
     q: "language:por",
     sort: "readinglog",
     page: String(pagina),
     limit: String(porPagina),
-    fields: "key,title,author_name,first_publish_year,readinglog_count,isbn",
+    fields: CAMPOS_DA_BUSCA,
   });
   return `https://openlibrary.org/search.json?${params.toString()}`;
 }
+
+// ── Cargas do Admin (editora, autor, gênero) ──
+
+export interface FiltrosDeCarga {
+  editora: string;
+  autor: string;
+  genero: string;
+}
+
+export const MINIMO_DO_FILTRO = 2;
+
+/** Primeiro problema dos filtros, ou null quando dá para buscar. */
+export function validarFiltros(f: FiltrosDeCarga): string | null {
+  const preenchidos = [f.editora, f.autor, f.genero].map((v) => (v ?? "").trim()).filter(Boolean);
+  if (!preenchidos.length) return "Informe a editora, o autor ou o gênero.";
+  if (preenchidos.some((v) => v.length < MINIMO_DO_FILTRO)) return `Cada filtro precisa de pelo menos ${MINIMO_DO_FILTRO} letras.`;
+  return null;
+}
+
+/**
+ * O Open Library marca os assuntos em inglês. Para o gênero informado em
+ * português, busca também os nomes em inglês mais usados lá.
+ */
+const ASSUNTOS_EM_INGLES: Record<string, string[]> = {
+  maconaria: ["freemasonry", "freemasons"],
+  esoterismo: ["occultism", "esotericism"],
+  ocultismo: ["occultism"],
+  espiritismo: ["spiritualism", "spiritism"],
+  espiritualidade: ["spirituality", "spiritual life"],
+  umbanda: ["umbanda (cult)"],
+  candomble: ["candomble (religion)"],
+  religiao: ["religion"],
+  cristianismo: ["christianity"],
+  teologia: ["theology"],
+  budismo: ["buddhism"],
+  cabala: ["cabala"],
+  astrologia: ["astrology"],
+  taro: ["tarot"],
+  magia: ["magic"],
+  alquimia: ["alchemy"],
+  filosofia: ["philosophy"],
+  autoajuda: ["self-help techniques", "self-actualization (psychology)"],
+  psicologia: ["psychology"],
+  historia: ["history"],
+  biografia: ["biography"],
+  poesia: ["poetry"],
+  fantasia: ["fantasy fiction", "fantasy"],
+  "ficcao cientifica": ["science fiction"],
+  romance: ["fiction", "love stories"],
+  suspense: ["thrillers", "suspense fiction"],
+  terror: ["horror fiction", "horror tales"],
+  negocios: ["business", "management"],
+  economia: ["economics"],
+  politica: ["politics and government", "political science"],
+  infantil: ["juvenile fiction", "children's stories"],
+};
+
+const semAcento = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+
+/** O gênero e, quando conhecido, os assuntos equivalentes em inglês. */
+export function assuntosDoGenero(genero: string): string[] {
+  const g = genero.trim();
+  if (!g) return [];
+  return [g, ...(ASSUNTOS_EM_INGLES[semAcento(g)] ?? [])];
+}
+
+const entreAspas = (t: string) => `"${t.replace(/"/g, "").trim()}"`;
+
+/** Busca do Open Library para uma carga: livros em português, dos mais lidos para os menos lidos. */
+export function urlDaCarga(f: FiltrosDeCarga, pagina: number, porPagina = 100): string {
+  const partes = ["language:por"];
+  if (f.editora.trim()) partes.push(`publisher:${entreAspas(f.editora)}`);
+  if (f.autor.trim()) partes.push(`author:${entreAspas(f.autor)}`);
+  const assuntos = assuntosDoGenero(f.genero);
+  if (assuntos.length) partes.push(`subject:(${assuntos.map(entreAspas).join(" OR ")})`);
+  const params = new URLSearchParams({
+    q: partes.join(" "),
+    sort: "readinglog",
+    page: String(pagina),
+    limit: String(porPagina),
+    fields: CAMPOS_DA_BUSCA,
+  });
+  return `https://openlibrary.org/search.json?${params.toString()}`;
+}
+
+/** Capa média do Open Library pelo ISBN, para a prévia da carga. */
+export const capaDaPrevia = (isbn13: string) => `https://covers.openlibrary.org/b/isbn/${isbn13}-M.jpg`;
 
 // ── Google Books ──
 

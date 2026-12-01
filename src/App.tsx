@@ -57,6 +57,7 @@ const Admin = carregarPagina(() => import("./pages/admin/Admin"));
 const PaginaPublicaClube = carregarPagina(() => import("./pages/clubes/PaginaPublicaClube"));
 const CancelarEmails = carregarPagina(() => import("./pages/CancelarEmails"));
 const EditarPlano = carregarPagina(() => import("./pages/admin/EditarPlano"));
+const NovaCargaAcervo = carregarPagina(() => import("./pages/admin/NovaCargaAcervo"));
 const Leitores = carregarPagina(() => import("./pages/Leitores"));
 const Citacoes = carregarPagina(() => import("./pages/Citacoes"));
 const PerfilPublico = carregarPagina(() => import("./pages/PerfilPublico"));
@@ -158,6 +159,7 @@ const App = () => (
             <Route path="/admin" element={<ProtectedRoute semLayout><AdminRoute><Admin /></AdminRoute></ProtectedRoute>} />
             <Route path="/admin/planos/novo" element={<ProtectedRoute semLayout><AdminRoute><EditarPlano /></AdminRoute></ProtectedRoute>} />
             <Route path="/admin/planos/:id" element={<ProtectedRoute semLayout><AdminRoute><EditarPlano /></AdminRoute></ProtectedRoute>} />
+            <Route path="/admin/importacao/nova" element={<ProtectedRoute semLayout><AdminRoute><NovaCargaAcervo /></AdminRoute></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           )}

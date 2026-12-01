@@ -12,6 +12,19 @@ Toda madrugada, o NAMZU usa a cota do Google Books que o app não gastou no dia 
 
 A lógica pura está em `supabase/functions/_shared/importacaoAcervo.ts`, com testes em `src/lib/importacaoAcervo.test.ts`. A Edge Function é `importar-acervo`.
 
+## Cargas pelo Admin
+
+Em **Admin > Importar livros**, o admin prepara cargas com editora, autor e gênero (todos opcionais, pelo menos um preenchido). A página **Nova carga** (`/admin/importacao/nova`) mostra uma prévia antes de confirmar: quantas obras o Open Library achou, quantas têm edição brasileira, quantas já estão no acervo e uma amostra com capas.
+
+- **Busca:** `language:por` com `publisher:`, `author:` e `subject:` no Open Library, das mais lidas para as menos lidas, até 10 páginas de 100 obras. O gênero também é buscado pelos nomes em inglês que o Open Library usa (ex.: Maçonaria → freemasonry, freemasons), em `assuntosDoGenero`.
+- **Edição certa:** a busca pede a edição que bateu com o filtro (`editions.docs`). Numa carga por editora, entra o ISBN e o título em português daquela editora.
+- **Fila:** os livros entram em `acervo_candidatos` com `carga_id` e prioridade 10, então a rotina da madrugada processa as cargas antes da lista geral de mais lidos. Livro que já estava pendente na fila passa para a carga; o que já foi consultado fica como está.
+- **Mesmas regras:** cada livro ainda passa pelo Google Books e só entra com dados completos e sem duplicar obra já cadastrada.
+- **Processar agora:** na lista de cargas, gasta a cota do Google Books que sobrou hoje para processar aquela carga sem esperar a madrugada (uma execução por clique, até `por_execucao` livros).
+- **Andamento:** a view `admin_acervo_cargas` soma, por carga, o que entrou, o que já existia, os incompletos e o que falta. As cargas ficam em `acervo_cargas`.
+
+A Edge Function recebe `acao`: `previa` e `preparar` (só admin, com `editora`, `autor` e `genero`) e `processar` (padrão, com `carga_id` opcional).
+
 ## Cota do Google Books
 
 - A cota zera à meia-noite do horário do Pacífico (4h ou 5h em Brasília).
