@@ -41,7 +41,7 @@ const SECOES = [
   { chave: "encontros", rotulo: "Encontros", descricao: "Agenda, respostas, presença, atas e votação de data.", icone: CalendarDays },
   { chave: "comunicacao", rotulo: "Comunicação", descricao: "Avisos para todos os membros.", icone: Megaphone },
   { chave: "pagina", rotulo: "Página pública", descricao: "Endereço do clube e página aberta para divulgar.", icone: Globe },
-  { chave: "configuracoes", rotulo: "Configurações", descricao: "Dados do clube e quem ajuda a organizar.", icone: Settings },
+  { chave: "configuracoes", rotulo: "Configurações do clube", descricao: "Dados do clube e quem ajuda a organizar.", icone: Settings },
 ];
 
 const PainelOrganizador = () => {

@@ -92,7 +92,7 @@ export const PrimeirosPassos = ({ nomeClube, passos, recemCriado, onIrPara, onCo
           variant="ghost"
           className="shrink-0 gap-1.5 text-muted-foreground"
           onClick={onDispensar}
-          title="Você pode reabrir o roteiro em Configurações."
+          title="Você pode reabrir o roteiro em Configurações do clube."
         >
           <X className="w-4 h-4" aria-hidden="true" /> <span className="hidden sm:inline">Dispensar</span>
           <span className="sm:hidden sr-only">Dispensar o roteiro</span>

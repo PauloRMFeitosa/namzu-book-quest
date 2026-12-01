@@ -223,7 +223,7 @@ export const PaginaPublicaDoPainel = ({
 
       <Bloco titulo="O que a página mostra">
         <ul className="text-sm text-muted-foreground list-disc pl-5 flex flex-col gap-1">
-          <li>Nome, descrição, objetivo e capa do clube. Para mudar, edite o clube em Configurações.</li>
+          <li>Nome, descrição, objetivo e capa do clube. Para mudar, edite o clube em Configurações do clube.</li>
           <li>Seu nome e sua foto, como organizador, e o número de membros.</li>
           <li>O livro que o clube está lendo e os outros livros da trilha.</li>
           <li>Data e título dos próximos encontros, sem o link nem o local.</li>
