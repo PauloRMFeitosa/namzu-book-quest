@@ -4,6 +4,7 @@ import {
   calcularPagina,
   chaveDePreferencias,
   contemBusca,
+  emLotes,
   intervaloDaPagina,
   lerPreferencias,
   ordenarLinhas,
@@ -108,5 +109,12 @@ describe("intervaloDaPagina", () => {
     expect(intervaloDaPagina(1, 25)).toEqual({ de: 0, ate: 24 });
     expect(intervaloDaPagina(3, 10)).toEqual({ de: 20, ate: 29 });
     expect(intervaloDaPagina(0, 10)).toEqual({ de: 0, ate: 9 });
+  });
+});
+
+describe("emLotes", () => {
+  it("divide em partes do tamanho pedido", () => {
+    expect(emLotes([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(emLotes([], 2)).toEqual([]);
   });
 });

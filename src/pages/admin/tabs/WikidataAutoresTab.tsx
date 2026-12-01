@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
-import { CheckCircle2, XCircle, ExternalLink, RefreshCw, Loader2, User } from "lucide-react";
-import { AdminEmptyState } from "../components/AdminEmptyState";
+import { CheckCircle2, XCircle, ExternalLink, RefreshCw, Loader2, User, ChevronDown, ChevronRight } from "lucide-react";
+import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
+import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
+import { emLotes } from "@/lib/gradeAdmin";
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -44,17 +49,31 @@ const ScorePill = ({ s }: { s: number }) => {
   );
 };
 
+const SITUACAO: Record<string, string> = {
+  conciliado: "Conciliado",
+  pendente: "Pendente",
+  revisao_manual: "Revisão manual",
+  nao_encontrado: "Não encontrado",
+};
+
 const fmtDate = (d: string | null) => {
   if (!d) return null;
   return d.slice(0, 4); // só o ano
 };
+
+/** Maior score entre os candidatos (null quando não há candidatos). */
+const melhorScore = (a: Autor) =>
+  a.candidatos.reduce<number | null>((m, c) => (m === null || c.score_namzu > m ? c.score_namzu : m), null);
 
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const WikidataAutoresTab = () => {
   const [autores, setAutores] = useState<Autor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Autores com os candidatos à mostra. Antes havia um autor selecionado por
+  // vez, o primeiro por padrão; por isso a primeira linha da grade começa aberta.
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const [abertosIniciados, setAbertosIniciados] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = async () => {
@@ -66,19 +85,26 @@ export const WikidataAutoresTab = () => {
         .select("id, nome_completo, foto_url, nacionalidade, status_conciliacao")
         .eq("status_conciliacao", "revisao_manual")
         .order("nome_completo")
-        .limit(200);
+        .limit(1000);
       if (e1) throw e1;
       if (!autoresData?.length) { setAutores([]); setLoading(false); return; }
 
       const ids = autoresData.map((a: any) => a.id);
 
       // 2. candidatos para esses autores
-      const { data: cands, error: e2 } = await (supabase as any)
-        .from("autores_candidatos_wikidata")
-        .select("id, autor_id, qid, url_wikidata, nome, descricao, data_nascimento, data_falecimento, nacionalidade, foto_url, score_namzu")
-        .in("autor_id", ids)
-        .order("score_namzu", { ascending: false });
-      if (e2) throw e2;
+      // Os candidatos vêm em lotes: centenas de ids num só filtro passam do limite do endereço.
+      const lotes = await Promise.all(
+        emLotes(ids).map((lote) =>
+          (supabase as any)
+            .from("autores_candidatos_wikidata")
+            .select("id, autor_id, qid, url_wikidata, nome, descricao, data_nascimento, data_falecimento, nacionalidade, foto_url, score_namzu")
+            .in("autor_id", lote)
+            .order("score_namzu", { ascending: false }),
+        ),
+      );
+      const falha = lotes.find((r: any) => r.error);
+      if (falha) throw falha.error;
+      const cands = lotes.flatMap((r: any) => r.data ?? []);
 
       const byAutor: Record<string, Candidato[]> = {};
       for (const c of cands ?? []) {
@@ -91,9 +117,6 @@ export const WikidataAutoresTab = () => {
         .filter((a: Autor) => a.candidatos.length > 0);
 
       setAutores(merged);
-      setSelectedId((prev) =>
-        prev && merged.find((a) => a.id === prev) ? prev : merged[0]?.id ?? null
-      );
     } catch (err: any) {
       toast.error(err?.message ?? "Erro ao carregar");
     } finally {
@@ -103,11 +126,18 @@ export const WikidataAutoresTab = () => {
 
   useEffect(() => { load(); }, []);
 
-  const autor = autores.find((a) => a.id === selectedId) ?? null;
+  const alternar = (id: string) =>
+    setAbertos((prev) => {
+      const novo = new Set(prev);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
 
   // Aprovar: aplica dados do candidato ao autor
   const aprovar = async (c: Candidato) => {
     setBusy(c.id);
+    const autor = autores.find((a) => a.id === c.autor_id) ?? null;
     try {
       const update: Record<string, unknown> = {
         status_conciliacao: "conciliado",
@@ -154,176 +184,229 @@ export const WikidataAutoresTab = () => {
     }
   };
 
-  // ── Render ──────────────────────────────────────────────────────────────────
-  if (loading) return (
-    <div className="flex items-center justify-center py-16 text-muted-foreground gap-2">
-      <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
-    </div>
-  );
+    const valor = useCallback((a: Autor, coluna: string) => {
+    switch (coluna) {
+      case "nome": return a.nome_completo;
+      case "nacionalidade": return a.nacionalidade;
+      case "candidatos": return a.candidatos.length;
+      case "melhor": return melhorScore(a);
+      case "situacao": return SITUACAO[a.status_conciliacao] ?? a.status_conciliacao;
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "wikidata-autores",
+    linhas: autores,
+    valor,
+    ordemPadrao: { coluna: "nome", direcao: "asc" },
+  });
 
-  if (!autores.length) return (
-    <AdminEmptyState icon={CheckCircle2} title="Nenhum autor aguarda revisão"
-      description="Todos os autores com candidatos já foram conciliados." actionLabel="Recarregar" onAction={load} />
-  );
+  // Na primeira carga com registros, abre o primeiro autor da página.
+  useEffect(() => {
+    if (abertosIniciados || !visiveis.length) return;
+    setAbertos(new Set([visiveis[0].id]));
+    setAbertosIniciados(true);
+  }, [abertosIniciados, visiveis]);
 
-  return (
-    <div className="flex gap-0 border rounded-lg overflow-hidden" style={{ height: "calc(100vh - 280px)", minHeight: 420 }}>
+  const colunas: ColunaGrade<Autor>[] = [
+    {
+      id: "foto",
+      rotulo: <span className="sr-only">Foto</span>,
+      className: "w-12",
+      celula: (a) => <ImagemDaGrade url={a.foto_url} tipo="foto" alt={a.nome_completo} />,
+    },
+    {
+      id: "nome",
+      rotulo: "Nome",
+      ordenavel: true,
+      celula: (a) => <span className="font-medium">{a.nome_completo}</span>,
+    },
+    {
+      id: "nacionalidade",
+      rotulo: "Nacionalidade",
+      ordenavel: true,
+      className: "hidden md:table-cell text-sm text-muted-foreground",
+      celula: (a) => a.nacionalidade ?? "—",
+    },
+    {
+      id: "candidatos",
+      rotulo: "Candidatos",
+      ordenavel: true,
+      className: "text-right tabular-nums",
+      celula: (a) => a.candidatos.length,
+    },
+    {
+      id: "melhor",
+      rotulo: "Melhor score",
+      ordenavel: true,
+      className: "hidden sm:table-cell text-right",
+      celula: (a) => {
+        const m = melhorScore(a);
+        return m === null ? "—" : <ScorePill s={m} />;
+      },
+    },
+    {
+      id: "situacao",
+      rotulo: "Conciliação",
+      ordenavel: true,
+      className: "hidden lg:table-cell",
+      celula: (a) => (
+        <Badge variant="outline" className="font-normal">
+          {SITUACAO[a.status_conciliacao] ?? a.status_conciliacao}
+        </Badge>
+      ),
+    },
+    {
+      id: "acoes",
+      rotulo: <span className="sr-only">Ações</span>,
+      className: "text-right",
+      celula: (a) => {
+        const aberto = abertos.has(a.id);
+        return (
+          <Button
+            size="sm" variant="ghost" className="h-7 px-2 text-xs"
+            onClick={() => alternar(a.id)}
+            aria-expanded={aberto}
+          >
+            {aberto ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            <span className="ml-1">{aberto ? "Ocultar" : "Ver candidatos"}</span>
+          </Button>
+        );
+      },
+    },
+  ];
 
-      {/* ── Sidebar autores ────────────────────────────────────────────────── */}
-      <div className="w-56 shrink-0 flex flex-col border-r bg-muted/20">
-        <div className="flex items-center justify-between px-3 py-2 border-b">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-            {autores.length} autor{autores.length !== 1 ? "es" : ""}
-          </span>
-          <button onClick={load} title="Recarregar" className="text-muted-foreground hover:text-foreground">
-            <RefreshCw className="h-3.5 w-3.5" />
-          </button>
+  const detalhe = (autor: Autor) => {
+    if (!abertos.has(autor.id)) return null;
+    return (
+      <div className="rounded-lg border bg-muted/10">
+        {/* Autor header */}
+        <div className="flex items-center justify-between gap-3 px-4 py-2 border-b">
+          <p className="text-xs text-muted-foreground min-w-0 truncate">
+            {autor.nacionalidade ?? "Nacionalidade desconhecida"}
+          </p>
+          <Button
+            size="sm" variant="outline"
+            className="shrink-0 text-xs text-destructive border-destructive/30 hover:bg-destructive/10 h-7 px-2"
+            disabled={!!busy}
+            onClick={() => rejeitar(autor)}
+          >
+            {busy === `rej-${autor.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-3 w-3" />}
+            <span className="ml-1">Sem conciliação</span>
+          </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-1">
-          {autores.map((a) => (
-            <button
-              key={a.id}
-              onClick={() => setSelectedId(a.id)}
-              className={[
-                "w-full text-left px-3 py-2.5 text-sm transition-colors border-l-2 flex items-center gap-2",
-                a.id === selectedId
-                  ? "bg-background border-primary font-medium"
-                  : "border-transparent hover:bg-muted/50 text-muted-foreground",
-              ].join(" ")}
-            >
-              {/* Avatar */}
-              {a.foto_url ? (
-                <img src={a.foto_url} alt={a.nome_completo} className="h-6 w-6 rounded-full object-cover shrink-0" />
-              ) : (
-                <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center shrink-0">
-                  <User className="h-3 w-3 text-muted-foreground" />
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="truncate leading-tight text-xs">{a.nome_completo}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {a.candidatos.length} candidato{a.candidatos.length !== 1 ? "s" : ""}
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Painel candidatos ──────────────────────────────────────────────── */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {!autor ? (
-          <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-            Selecione um autor
-          </div>
-        ) : (
-          <>
-            {/* Autor header */}
-            <div className="flex items-center justify-between gap-3 px-4 py-3 border-b bg-muted/10">
-              <div className="flex items-center gap-2 min-w-0">
-                {autor.foto_url ? (
-                  <img src={autor.foto_url} alt={autor.nome_completo} className="h-8 w-8 rounded-full object-cover shrink-0" />
+        {/* Candidatos */}
+        <div className="p-3 space-y-3">
+          {autor.candidatos.map((c) => (
+            <div key={c.id} className="flex items-start gap-3 p-3 rounded-lg border bg-card">
+              {/* Foto do candidato */}
+              <div className="shrink-0">
+                {c.foto_url ? (
+                  <img src={c.foto_url} alt={c.nome} className="h-14 w-10 rounded object-cover" />
                 ) : (
-                  <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+                  <div className="h-14 w-10 rounded bg-muted flex items-center justify-center">
                     <User className="h-4 w-4 text-muted-foreground" />
                   </div>
                 )}
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm truncate">{autor.nome_completo}</p>
-                  <p className="text-xs text-muted-foreground">{autor.nacionalidade ?? "Nacionalidade desconhecida"}</p>
+              </div>
+
+              {/* Info */}
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <ScorePill s={c.score_namzu} />
+                  <p className="font-medium text-sm leading-snug">{c.nome}</p>
+                </div>
+                {c.descricao && (
+                  <p className="text-xs text-muted-foreground line-clamp-2">{c.descricao}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                  {(c.data_nascimento || c.data_falecimento) && (
+                    <span>
+                      {fmtDate(c.data_nascimento) ?? "?"}
+                      {c.data_falecimento ? ` – ${fmtDate(c.data_falecimento)}` : ""}
+                    </span>
+                  )}
+                  {c.nacionalidade && <span>{c.nacionalidade}</span>}
+                  <a
+                    href={c.url_wikidata} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                  >
+                    {c.qid} <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                </div>
+                {/* Campos que serão aplicados */}
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {c.foto_url && !autor.foto_url && (
+                    <span className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 rounded px-1.5 py-0.5">+ foto</span>
+                  )}
+                  {c.descricao && (
+                    <span className="text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300 rounded px-1.5 py-0.5">+ bio</span>
+                  )}
+                  {c.data_nascimento && (
+                    <span className="text-[10px] bg-purple-500/10 text-purple-700 dark:text-purple-300 rounded px-1.5 py-0.5">+ nascimento</span>
+                  )}
+                  {c.data_falecimento && (
+                    <span className="text-[10px] bg-purple-500/10 text-purple-700 dark:text-purple-300 rounded px-1.5 py-0.5">+ falecimento</span>
+                  )}
+                  {c.nacionalidade && !autor.nacionalidade && (
+                    <span className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 rounded px-1.5 py-0.5">+ nacionalidade</span>
+                  )}
                 </div>
               </div>
-              <Button
-                size="sm" variant="outline"
-                className="shrink-0 text-xs text-destructive border-destructive/30 hover:bg-destructive/10 h-7 px-2"
-                disabled={!!busy}
-                onClick={() => rejeitar(autor)}
-              >
-                {busy === `rej-${autor.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <XCircle className="h-3 w-3" />}
-                <span className="ml-1">Sem conciliação</span>
-              </Button>
+
+              {/* Aprovar */}
+              <div className="shrink-0">
+                <Button
+                  size="sm"
+                  className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  disabled={!!busy}
+                  onClick={() => aprovar(c)}
+                >
+                  {busy === c.id
+                    ? <Loader2 className="h-3 w-3 animate-spin" />
+                    : <CheckCircle2 className="h-3 w-3 mr-1" />}
+                  Aprovar
+                </Button>
+              </div>
             </div>
-
-            {/* Candidatos */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {autor.candidatos.map((c) => (
-                <div key={c.id} className="flex items-start gap-3 p-3 rounded-lg border bg-card">
-                  {/* Foto do candidato */}
-                  <div className="shrink-0">
-                    {c.foto_url ? (
-                      <img src={c.foto_url} alt={c.nome} className="h-14 w-10 rounded object-cover" />
-                    ) : (
-                      <div className="h-14 w-10 rounded bg-muted flex items-center justify-center">
-                        <User className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <ScorePill s={c.score_namzu} />
-                      <p className="font-medium text-sm leading-snug">{c.nome}</p>
-                    </div>
-                    {c.descricao && (
-                      <p className="text-xs text-muted-foreground line-clamp-2">{c.descricao}</p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                      {(c.data_nascimento || c.data_falecimento) && (
-                        <span>
-                          {fmtDate(c.data_nascimento) ?? "?"}
-                          {c.data_falecimento ? ` – ${fmtDate(c.data_falecimento)}` : ""}
-                        </span>
-                      )}
-                      {c.nacionalidade && <span>{c.nacionalidade}</span>}
-                      <a
-                        href={c.url_wikidata} target="_blank" rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 text-primary hover:underline"
-                      >
-                        {c.qid} <ExternalLink className="h-2.5 w-2.5" />
-                      </a>
-                    </div>
-                    {/* Campos que serão aplicados */}
-                    <div className="flex flex-wrap gap-1 pt-0.5">
-                      {c.foto_url && !autor.foto_url && (
-                        <span className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 rounded px-1.5 py-0.5">+ foto</span>
-                      )}
-                      {c.descricao && (
-                        <span className="text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300 rounded px-1.5 py-0.5">+ bio</span>
-                      )}
-                      {c.data_nascimento && (
-                        <span className="text-[10px] bg-purple-500/10 text-purple-700 dark:text-purple-300 rounded px-1.5 py-0.5">+ nascimento</span>
-                      )}
-                      {c.data_falecimento && (
-                        <span className="text-[10px] bg-purple-500/10 text-purple-700 dark:text-purple-300 rounded px-1.5 py-0.5">+ falecimento</span>
-                      )}
-                      {c.nacionalidade && !autor.nacionalidade && (
-                        <span className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 rounded px-1.5 py-0.5">+ nacionalidade</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Aprovar */}
-                  <div className="shrink-0">
-                    <Button
-                      size="sm"
-                      className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                      disabled={!!busy}
-                      onClick={() => aprovar(c)}
-                    >
-                      {busy === c.id
-                        ? <Loader2 className="h-3 w-3 animate-spin" />
-                        : <CheckCircle2 className="h-3 w-3 mr-1" />}
-                      Aprovar
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+          ))}
+        </div>
       </div>
-    </div>
+    );
+  };
+
+  // ── Render ──────────────────────────────────────────────────────────────────
+  return (
+    <Card>
+      <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2 space-y-0">
+        <CardTitle className="text-base">
+          Autores para revisar{" "}
+          {!loading && (
+            <span className="text-muted-foreground font-normal text-sm">({autores.length.toLocaleString("pt-BR")})</span>
+          )}
+        </CardTitle>
+        <Button variant="ghost" size="sm" onClick={load} disabled={loading} title="Recarregar" aria-label="Recarregar">
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+        </Button>
+      </CardHeader>
+      <CardContent>
+        <GradeAdmin
+          colunas={colunas}
+          linhas={visiveis}
+          total={total}
+          controle={controle}
+          carregando={loading}
+          idDaLinha={(a) => a.id}
+          nome={{ singular: "autor", plural: "autores" }}
+          classeDaLinha={(a) => (abertos.has(a.id) ? "bg-muted/40" : undefined)}
+          detalhe={detalhe}
+          vazio={
+            <AdminEmptyState icon={CheckCircle2} title="Nenhum autor aguarda revisão"
+              description="Todos os autores com candidatos já foram conciliados." actionLabel="Recarregar" onAction={load} />
+          }
+        />
+      </CardContent>
+    </Card>
   );
 };

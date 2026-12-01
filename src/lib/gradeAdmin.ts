@@ -124,3 +124,13 @@ export function intervaloDaPagina(pagina: number, tamanho: number): { de: number
   const de = (Math.max(1, Math.floor(pagina) || 1) - 1) * tamanho;
   return { de, ate: de + tamanho - 1 };
 }
+
+/**
+ * Divide uma lista em lotes. Filtros `in` com centenas de ids passam do
+ * tamanho de endereço que o servidor aceita, então a consulta vai em partes.
+ */
+export function emLotes<T>(lista: T[], tamanho = 100): T[][] {
+  const lotes: T[][] = [];
+  for (let i = 0; i < lista.length; i += tamanho) lotes.push(lista.slice(i, i + tamanho));
+  return lotes;
+}
