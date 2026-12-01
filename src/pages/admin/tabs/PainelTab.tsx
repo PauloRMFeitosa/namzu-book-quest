@@ -1,12 +1,78 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowRight, BookOpen, Building2, CalendarDays, CheckCircle2, UserCheck, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminPainel } from "@/hooks/admin/useAdminPainel";
-import { haQuantoTempo, nomeDoEvento, pendenciasDoPainel, situacaoDoClube } from "@/lib/adminPainel";
+import { haQuantoTempo, nomeDoEvento, pendenciasDoPainel, situacaoDoClube, type ClubeNoPainel, type SituacaoDoClube } from "@/lib/adminPainel";
 import { quandoDoEncontro } from "@/lib/encontros";
 import { BarrasPorDia, Bloco, ErroDoPainel, Indicador, SeletorDePeriodo, SeloDaSituacao } from "@/components/painel/PartesDoPainel";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
+
+// Ordem da coluna Situação: do clube em uso ao desativado.
+const ORDEM_DA_SITUACAO: Record<SituacaoDoClube, number> = { em_uso: 0, parado: 1, sem_uso: 2, desativado: 3 };
+
+const COLUNAS_DOS_CLUBES: ColunaGrade<ClubeNoPainel>[] = [
+  {
+    id: "clube",
+    rotulo: "Clube",
+    ordenavel: true,
+    className: "min-w-[12rem]",
+    celula: (c) => (
+      <>
+        <Link to={`/clubes/${c.id}`} className="font-medium hover:underline">
+          {c.nome}
+        </Link>
+        <p className="text-xs text-muted-foreground">{c.organizador ?? "Sem organizador"}</p>
+      </>
+    ),
+  },
+  { id: "situacao", rotulo: "Situação", ordenavel: true, celula: (c) => <SeloDaSituacao situacao={situacaoDoClube(c)} /> },
+  { id: "membros", rotulo: "Membros", ordenavel: true, className: "text-right tabular-nums", celula: (c) => c.membros },
+  { id: "acoes", rotulo: "Ações", ordenavel: true, className: "text-right tabular-nums", celula: (c) => c.acoes_no_periodo },
+  { id: "ultima", rotulo: "Última ação", ordenavel: true, className: "text-muted-foreground", celula: (c) => haQuantoTempo(c.ultima_atividade) },
+  {
+    id: "proximo",
+    rotulo: "Próximo encontro",
+    ordenavel: true,
+    className: "text-muted-foreground",
+    celula: (c) => (c.proximo_encontro ? quandoDoEncontro(c.proximo_encontro) : "Nenhum"),
+  },
+];
+
+/** Clubes ativos do período, na grade padrão do Admin. */
+const ClubesDoPainel = ({ clubes, dias }: { clubes: ClubeNoPainel[]; dias: number }) => {
+  const valor = useCallback((c: ClubeNoPainel, coluna: string) => {
+    switch (coluna) {
+      case "clube": return c.nome;
+      case "situacao": return ORDEM_DA_SITUACAO[situacaoDoClube(c)];
+      case "membros": return c.membros;
+      case "acoes": return c.acoes_no_periodo;
+      case "ultima": return c.ultima_atividade;
+      case "proximo": return c.proximo_encontro;
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "painel-clubes",
+    linhas: clubes,
+    valor,
+    ordemPadrao: { coluna: "ultima", direcao: "desc" },
+    dependencias: [dias],
+  });
+  return (
+    <GradeAdmin
+      colunas={COLUNAS_DOS_CLUBES}
+      linhas={visiveis}
+      total={total}
+      controle={controle}
+      idDaLinha={(c) => c.id}
+      nome={{ singular: "clube ativo", plural: "clubes ativos" }}
+      vazio={<p className="text-sm text-muted-foreground py-2">Nenhum clube ativo.</p>}
+    />
+  );
+};
 
 // Tela inicial do Admin: o que está acontecendo no produto e o que pede atenção.
 export const PainelTab = ({ onIrPara }: { onIrPara: (secao: string) => void }) => {
@@ -88,39 +154,7 @@ export const PainelTab = ({ onIrPara }: { onIrPara: (secao: string) => void }) =
             </Button>
           }
         >
-          <div className="overflow-x-auto -mx-4 px-4">
-            <table className="w-full text-sm min-w-[640px]">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground border-b border-border">
-                  <th className="font-medium py-2 pr-3">Clube</th>
-                  <th className="font-medium py-2 pr-3">Situação</th>
-                  <th className="font-medium py-2 pr-3 text-right">Membros</th>
-                  <th className="font-medium py-2 pr-3 text-right">Ações</th>
-                  <th className="font-medium py-2 pr-3">Última ação</th>
-                  <th className="font-medium py-2">Próximo encontro</th>
-                </tr>
-              </thead>
-              <tbody>
-                {clubesAtivos.slice(0, 8).map((c) => (
-                  <tr key={c.id} className="border-b border-border/60 last:border-0">
-                    <td className="py-2 pr-3">
-                      <Link to={`/clubes/${c.id}`} className="font-medium hover:underline">
-                        {c.nome}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">{c.organizador ?? "Sem organizador"}</p>
-                    </td>
-                    <td className="py-2 pr-3">
-                      <SeloDaSituacao situacao={situacaoDoClube(c)} />
-                    </td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{c.membros}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{c.acoes_no_periodo}</td>
-                    <td className="py-2 pr-3 text-muted-foreground">{haQuantoTempo(c.ultima_atividade)}</td>
-                    <td className="py-2 text-muted-foreground">{c.proximo_encontro ? quandoDoEncontro(c.proximo_encontro) : "Nenhum"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ClubesDoPainel clubes={clubesAtivos} dias={painel.dias} />
         </Bloco>
 
         <Bloco

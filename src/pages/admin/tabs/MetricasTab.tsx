@@ -1,8 +1,47 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminPainel } from "@/hooks/admin/useAdminPainel";
 import { nomeDoEvento, type PainelDoAdmin } from "@/lib/adminPainel";
 import { BarrasPorDia, Bloco, ErroDoPainel, SeletorDePeriodo } from "@/components/painel/PartesDoPainel";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
+
+type EventoDoPainel = PainelDoAdmin["eventos_por_tipo"][number];
+
+const COLUNAS_DAS_ACOES: ColunaGrade<EventoDoPainel>[] = [
+  { id: "acao", rotulo: "Ação", ordenavel: true, celula: (e) => nomeDoEvento(e.evento) },
+  { id: "total", rotulo: "Vezes", ordenavel: true, className: "text-right tabular-nums font-medium", celula: (e) => e.total },
+  { id: "clubes", rotulo: "Clubes", ordenavel: true, className: "text-right tabular-nums", celula: (e) => e.clubes },
+  { id: "pessoas", rotulo: "Pessoas", ordenavel: true, className: "text-right tabular-nums", celula: (e) => e.pessoas },
+];
+
+/** "Todas as ações" do período, na grade padrão do Admin. */
+const TodasAsAcoes = ({ eventos, dias }: { eventos: EventoDoPainel[]; dias: number }) => {
+  const valor = useCallback((e: EventoDoPainel, coluna: string) => {
+    if (coluna === "acao") return nomeDoEvento(e.evento);
+    if (coluna === "clubes") return e.clubes;
+    if (coluna === "pessoas") return e.pessoas;
+    return e.total;
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "metricas-acoes",
+    linhas: eventos,
+    valor,
+    ordemPadrao: { coluna: "total", direcao: "desc" },
+    dependencias: [dias],
+  });
+  return (
+    <GradeAdmin
+      colunas={COLUNAS_DAS_ACOES}
+      linhas={visiveis}
+      total={total}
+      controle={controle}
+      idDaLinha={(e) => e.evento}
+      nome={{ singular: "ação", plural: "ações" }}
+      vazio={<p className="text-sm text-muted-foreground py-2">Nenhuma ação registrada neste período.</p>}
+    />
+  );
+};
 
 // O caminho que um clube percorre até funcionar, na ordem em que acontece.
 const FUNIL: { evento: string; rotulo: string }[] = [
@@ -59,32 +98,7 @@ export const MetricasTab = () => {
         </Bloco>
 
         <Bloco titulo="Todas as ações" descricao="Quantas vezes, em quantos clubes e por quantas pessoas.">
-          {painel.eventos_por_tipo.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-2">Nenhuma ação registrada neste período.</p>
-          ) : (
-            <div className="overflow-x-auto -mx-4 px-4">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground border-b border-border">
-                    <th className="font-medium py-2 pr-3">Ação</th>
-                    <th className="font-medium py-2 pr-3 text-right">Vezes</th>
-                    <th className="font-medium py-2 pr-3 text-right">Clubes</th>
-                    <th className="font-medium py-2 text-right">Pessoas</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {painel.eventos_por_tipo.map((e) => (
-                    <tr key={e.evento} className="border-b border-border/60 last:border-0">
-                      <td className="py-2 pr-3">{nomeDoEvento(e.evento)}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums font-medium">{e.total}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">{e.clubes}</td>
-                      <td className="py-2 text-right tabular-nums">{e.pessoas}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <TodasAsAcoes eventos={painel.eventos_por_tipo} dias={dias} />
         </Bloco>
       </div>
     </div>

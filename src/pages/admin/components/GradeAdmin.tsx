@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, BookOpen, ChevronLeft, ChevronRight, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -32,13 +32,18 @@ interface Props<T> {
   /** O que mostrar quando não há registros. */
   vazio?: ReactNode;
   classeDaLinha?: (linha: T) => string | undefined;
+  /**
+   * Conteúdo mostrado numa linha inteira logo abaixo do registro (candidatos,
+   * itens, detalhes). Devolva `null` para não mostrar nada naquela linha.
+   */
+  detalhe?: (linha: T) => ReactNode | null;
 }
 
 /**
  * Grade padrão das telas do Admin: cabeçalho ordenável, contagem, navegação
  * entre páginas e registros por página salvos por tabela.
  */
-export function GradeAdmin<T>({ colunas, linhas, total, controle, idDaLinha, nome, carregando, vazio, classeDaLinha }: Props<T>) {
+export function GradeAdmin<T>({ colunas, linhas, total, controle, idDaLinha, nome, carregando, vazio, classeDaLinha, detalhe }: Props<T>) {
   const pagina = calcularPagina(total, controle.pagina, controle.tamanho);
 
   if (!carregando && total === 0 && vazio) return <>{vazio}</>;
@@ -65,15 +70,27 @@ export function GradeAdmin<T>({ colunas, linhas, total, controle, idDaLinha, nom
                     ))}
                   </TableRow>
                 ))
-              : linhas.map((l) => (
-                  <TableRow key={idDaLinha(l)} className={classeDaLinha?.(l)}>
-                    {colunas.map((c) => (
-                      <TableCell key={c.id} className={c.className}>
-                        {c.celula(l)}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
+              : linhas.map((l) => {
+                  const extra = detalhe?.(l) ?? null;
+                  return (
+                    <Fragment key={idDaLinha(l)}>
+                      <TableRow className={cn(classeDaLinha?.(l), extra !== null && "border-b-0")}>
+                        {colunas.map((c) => (
+                          <TableCell key={c.id} className={c.className}>
+                            {c.celula(l)}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                      {extra !== null && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={colunas.length} className="pt-0">
+                            {extra}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </Fragment>
+                  );
+                })}
           </TableBody>
         </Table>
       </div>

@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RefreshCcw, ChevronDown, ChevronRight, Activity, Shield, Zap, X } from "lucide-react";
 import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
@@ -219,8 +218,6 @@ const JobsSection = () => {
     { id: "status", rotulo: "Status", ordenavel: true, celula: (e) => statusBadge(e.status) },
   ];
 
-  const execucaoAberta = expanded ? execucoes.find((e) => e.id === expanded) ?? null : null;
-
   return (
     <div className="space-y-4">
       {/* Cards de resumo por tipo */}
@@ -291,66 +288,70 @@ const JobsSection = () => {
             carregando={isLoading}
             vazio={<p className="text-sm text-muted-foreground py-2">Nenhuma execução registrada.</p>}
             classeDaLinha={(e) => (expanded === e.id ? "bg-muted/40" : undefined)}
+            detalhe={(e) =>
+              expanded === e.id ? (
+                <div className="rounded-md border bg-muted/20 px-4 py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium">
+                      Itens da execução · {tipoLabel(e.tipo_processo)} · {fmtDt(e.iniciado_em)}
+                    </p>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => setExpanded(null)}
+                      aria-label="Fechar itens da execução"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                  {loadingItems === e.id ? (
+                    <p className="text-xs text-muted-foreground">Carregando itens…</p>
+                  ) : (
+                    <ItensDaExecucao itens={itemsCache[e.id] ?? []} />
+                  )}
+                </div>
+              ) : null
+            }
           />
 
-          {/* Itens da execução aberta (a grade não tem linha expansível, então o detalhe fica logo abaixo) */}
-          {execucaoAberta && (
-            <div className="rounded-md border bg-muted/20 px-4 py-3 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium">
-                  Itens da execução · {tipoLabel(execucaoAberta.tipo_processo)} · {fmtDt(execucaoAberta.iniciado_em)}
-                </p>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={() => setExpanded(null)}
-                  aria-label="Fechar itens da execução"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-              {loadingItems === execucaoAberta.id ? (
-                <p className="text-xs text-muted-foreground">Carregando itens…</p>
-              ) : (itemsCache[execucaoAberta.id] ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground italic">
-                  Nenhum item detalhado persistido para esta execução.
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-xs">Tipo</TableHead>
-                        <TableHead className="text-xs">Nome</TableHead>
-                        <TableHead className="text-xs">Status</TableHead>
-                        <TableHead className="text-xs">Mensagem</TableHead>
-                        <TableHead className="text-xs">Processado em</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(itemsCache[execucaoAberta.id] ?? []).map((item) => (
-                        <TableRow key={item.id}>
-                          <TableCell className="text-xs text-muted-foreground">{item.tipo_entidade}</TableCell>
-                          <TableCell className="text-xs font-medium max-w-[200px] truncate">{item.nome_referencia}</TableCell>
-                          <TableCell>{itemStatusBadge(item.status)}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground max-w-[280px] truncate">
-                            {item.mensagem ?? "—"}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                            {fmtDt(item.processado_em)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </div>
-          )}
         </CardContent>
       </Card>
     </div>
+  );
+};
+
+const COLUNAS_DOS_ITENS: ColunaGrade<ExecucaoItem>[] = [
+  { id: "tipo", rotulo: "Tipo", ordenavel: true, className: "text-xs text-muted-foreground", celula: (i) => i.tipo_entidade },
+  { id: "nome", rotulo: "Nome", ordenavel: true, className: "text-xs font-medium max-w-[200px] truncate", celula: (i) => i.nome_referencia },
+  { id: "status", rotulo: "Status", ordenavel: true, celula: (i) => itemStatusBadge(i.status) },
+  { id: "mensagem", rotulo: "Mensagem", ordenavel: true, className: "text-xs text-muted-foreground max-w-[280px] truncate", celula: (i) => i.mensagem ?? "—" },
+  { id: "processado", rotulo: "Processado em", ordenavel: true, className: "text-xs text-muted-foreground whitespace-nowrap", celula: (i) => fmtDt(i.processado_em) },
+];
+
+/** Itens de uma execução, na grade padrão do Admin. */
+const ItensDaExecucao = ({ itens }: { itens: ExecucaoItem[] }) => {
+  const valor = useCallback((i: ExecucaoItem, coluna: string) => {
+    switch (coluna) {
+      case "tipo": return i.tipo_entidade;
+      case "nome": return i.nome_referencia;
+      case "status": return i.status;
+      case "mensagem": return i.mensagem;
+      case "processado": return i.processado_em;
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({ chave: "jobs-itens", linhas: itens, valor });
+  return (
+    <GradeAdmin
+      colunas={COLUNAS_DOS_ITENS}
+      linhas={visiveis}
+      total={total}
+      controle={controle}
+      idDaLinha={(i) => i.id}
+      nome={{ singular: "item", plural: "itens" }}
+      vazio={<p className="text-xs text-muted-foreground italic">Nenhum item detalhado persistido para esta execução.</p>}
+    />
   );
 };
 
