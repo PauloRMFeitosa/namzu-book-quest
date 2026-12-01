@@ -65,6 +65,7 @@ const Conteudo = ({ pagina, noSubdominio }: { pagina: PaginaPublicaDoClube; noSu
   const participar = linkParaOApp(caminhoConvite(pagina.id), noSubdominio, host);
   const criarClube = linkParaOApp("/comecar", noSubdominio, host);
   const inicio = linkParaOApp("/", noSubdominio, host);
+  const sobre = linkParaOApp("/sobre", noSubdominio, host);
   const categoria = CATEGORIAS.find((c) => c.value === pagina.categoria)?.label;
   const organizador = pagina.organizador?.nome ?? "Organizador";
   const iniciais = organizador.split(" ").slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
@@ -206,6 +207,10 @@ const Conteudo = ({ pagina, noSubdominio }: { pagina: PaginaPublicaDoClube; noSu
             Tem um clube de leitura?{" "}
             <a href={criarClube} className="text-primary font-medium hover:underline">
               Crie a página do seu
+            </a>
+            {" · "}
+            <a href={sobre} className="hover:underline">
+              Sobre o NAMZU
             </a>
           </p>
         </div>

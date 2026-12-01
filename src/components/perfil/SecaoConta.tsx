@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, Compass, Eye, FileText, History, LogOut, Settings, Shield, Target } from "lucide-react";
+import { ChevronRight, Compass, Eye, FileText, History, Info, LogOut, Settings, Shield, Target } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/useAuth";
@@ -23,6 +23,7 @@ export const SecaoConta = () => {
     { to: "/clubes", icon: Compass, label: "Explorar clubes", visivel: isAdmin || flags.show_clubes },
     { to: "/metas", icon: Target, label: "Metas", visivel: isAdmin || flags.show_metas },
     { to: "/historico", icon: History, label: "Histórico", visivel: isAdmin || flags.show_historico },
+    { to: "/sobre", icon: Info, label: "Sobre o NAMZU", visivel: true },
     { to: "/termos", icon: FileText, label: "Termos e Privacidade", visivel: true },
     { to: "/admin", icon: Shield, label: "Admin", visivel: isAdmin },
   ].filter((i) => i.visivel);
