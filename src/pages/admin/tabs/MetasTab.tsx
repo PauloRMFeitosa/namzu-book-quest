@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,16 +6,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Plus, Trash2, Pencil, Target } from "lucide-react";
 import { AdminConfirmDialog } from "../components/AdminConfirmDialog";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminSearchBar } from "../components/AdminSearchBar";
-import { AdminSortableHead } from "../components/AdminSortableHead";
-import { AdminPageSizeSelect, PageSize } from "../components/AdminPageSizeSelect";
 import { AdminModal } from "../components/AdminModal";
-import { useSortable } from "../hooks/useSortable";
+import { GradeAdmin, type ColunaGrade } from "../components/GradeAdmin";
+import { useGradeLocal } from "../hooks/useGradeAdmin";
+import { contemBusca } from "@/lib/gradeAdmin";
 
 const empty = { codigo: "", titulo: "", descricao: "", tipo: "diaria", meta_acao: "", meta_valor: 1, xp_recompensa: 50, ativo_de: "", ativo_ate: "" };
 
@@ -39,20 +38,27 @@ export const MetasTab = () => {
   const today = new Date().toISOString().slice(0, 10);
   const isActive = (r: any) => r.ativo_de <= today && r.ativo_ate >= today;
 
-  const filtered = rows.filter((r) =>
-    r.titulo?.toLowerCase().includes(search.toLowerCase()) ||
-    r.codigo?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = useMemo(() => rows.filter((r) => contemBusca(search, r.titulo, r.codigo)), [rows, search]);
 
-  const [pageSize, setPageSize] = useState<PageSize>(100);
-  const { sorted, sort, toggle } = useSortable(filtered, (row, col) => {
-    if (col === "titulo") return row.titulo ?? "";
-    if (col === "codigo") return row.codigo ?? "";
-    if (col === "xp_recompensa") return row.xp_recompensa ?? 0;
-    if (col === "status") return isActive(row) ? 0 : 1;
-    return "";
+  const valor = useCallback(
+    (r: any, coluna: string) => {
+      switch (coluna) {
+        case "codigo": return r.codigo ?? "";
+        case "titulo": return r.titulo ?? "";
+        case "xp_recompensa": return r.xp_recompensa ?? 0;
+        // Ativas primeiro na ordem crescente.
+        case "status": return r.ativo_de <= today && r.ativo_ate >= today ? 0 : 1;
+        default: return null;
+      }
+    },
+    [today],
+  );
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "missoes",
+    linhas: filtered,
+    valor,
+    dependencias: [search],
   });
-  const paged = sorted.slice(0, pageSize);
 
   const ativas = filtered.filter(isActive).length;
   const encerradas = filtered.length - ativas;
@@ -123,6 +129,31 @@ export const MetasTab = () => {
     </div>
   );
 
+  const colunas: ColunaGrade<any>[] = [
+    { id: "codigo", rotulo: "Código", ordenavel: true, className: "font-mono text-xs text-muted-foreground", celula: (r) => r.codigo },
+    { id: "titulo", rotulo: "Título", ordenavel: true, className: "font-medium", celula: (r) => r.titulo },
+    { id: "xp_recompensa", rotulo: "XP", ordenavel: true, celula: (r) => r.xp_recompensa },
+    {
+      id: "status",
+      rotulo: "Status",
+      ordenavel: true,
+      celula: (r) =>
+        isActive(r)
+          ? <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Ativa</Badge>
+          : <Badge variant="outline" className="text-xs text-muted-foreground">Encerrada</Badge>,
+    },
+    {
+      id: "acoes",
+      rotulo: "Ações",
+      celula: (r) => (
+        <div className="flex gap-1">
+          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar"><Pencil className="w-4 h-4" /></Button>
+          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -139,53 +170,22 @@ export const MetasTab = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {filtered.length === 0 ? (
-            <AdminEmptyState icon={Target} title="Nenhuma meta encontrada" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há metas cadastradas."} actionLabel="Nova meta" onAction={openCreate} />
-          ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <AdminSortableHead col="codigo" label="Código" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="titulo" label="Título" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="xp_recompensa" label="XP" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="status" label="Status" sort={sort} onToggle={toggle} />
-                    <TableHead>Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paged.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-mono text-xs text-muted-foreground">{r.codigo}</TableCell>
-                      <TableCell className="font-medium">{r.titulo}</TableCell>
-                      <TableCell>{r.xp_recompensa}</TableCell>
-                      <TableCell>
-                        {isActive(r)
-                          ? <Badge variant="secondary" className="text-xs bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Ativa</Badge>
-                          : <Badge variant="outline" className="text-xs text-muted-foreground">Encerrada</Badge>}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar"><Pencil className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex items-center gap-4 pt-3 border-t mt-1 text-xs text-muted-foreground">
-                <span>{paged.length < filtered.length ? `Exibindo ${paged.length} de ${filtered.length}` : `${filtered.length} meta${filtered.length !== 1 ? "s" : ""}`}</span>
-                <span>·</span>
-                <span className="text-green-600 dark:text-green-400">{ativas} ativa{ativas !== 1 ? "s" : ""}</span>
-                <span>·</span>
-                <span>{encerradas} encerrada{encerradas !== 1 ? "s" : ""}</span>
-                <span>·</span>
-                <span>{totalXP.toLocaleString("pt-BR")} XP total</span>
-                <AdminPageSizeSelect value={pageSize} onChange={setPageSize} />
-              </div>
-            </>
+          {filtered.length > 0 && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              <span className="text-green-600 dark:text-green-400">{ativas} ativa{ativas !== 1 ? "s" : ""}</span>
+              {" · "}
+              {encerradas} encerrada{encerradas !== 1 ? "s" : ""} · {totalXP.toLocaleString("pt-BR")} XP total
+            </p>
           )}
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(r) => r.id}
+            nome={{ singular: "meta", plural: "metas" }}
+            vazio={<AdminEmptyState icon={Target} title="Nenhuma meta encontrada" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há metas cadastradas."} actionLabel="Nova meta" onAction={openCreate} />}
+          />
         </CardContent>
       </Card>
 

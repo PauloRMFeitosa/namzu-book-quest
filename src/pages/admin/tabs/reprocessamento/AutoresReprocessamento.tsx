@@ -3,13 +3,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Users, Loader2, RefreshCcw, UserSearch, ExternalLink } from "lucide-react";
+import { Users, Loader2, RefreshCcw, UserSearch } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { RevisaoManualAutorDialog } from "./RevisaoManualAutorDialog";
+import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 
 type Resumo = {
   total: number;
@@ -24,6 +25,17 @@ type AutorRevisao = {
   nome_completo: string;
   status_conciliacao: string;
   tentativas_conciliacao: number;
+  foto_url: string | null;
+};
+
+type ExecucaoHistorico = {
+  id: string;
+  iniciado_em: string;
+  status: string;
+  quantidade_solicitada: number;
+  quantidade_processada: number;
+  quantidade_sucesso: number;
+  quantidade_erro: number;
 };
 
 type LogItem = {
@@ -52,6 +64,9 @@ const STATUS_FILTROS = [
   { value: "revisao_manual", label: "Revisão manual" },
 ];
 
+// Referência estável para a grade não reordenar a cada render quando ainda não há execução.
+const SEM_LOGS: LogItem[] = [];
+
 const resultadoBadge = (r: LogItem["resultado"]) => {
   if (r === "sucesso") return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Conciliado</Badge>;
   if (r === "revisao_manual") return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300">Revisão</Badge>;
@@ -72,7 +87,7 @@ export const AutoresReprocessamento = () => {
   const [autorSelecionado, setAutorSelecionado] = useState<{ id: string; nome_completo: string } | null>(null);
 
   const [revisao, setRevisao] = useState<AutorRevisao[]>([]);
-  const [historico, setHistorico] = useState<any[]>([]);
+  const [historico, setHistorico] = useState<ExecucaoHistorico[]>([]);
   const [revisaoAberta, setRevisaoAberta] = useState<AutorRevisao | null>(null);
 
   const carregarResumo = useCallback(async () => {
@@ -91,7 +106,7 @@ export const AutoresReprocessamento = () => {
 
     const { data: rev } = await (supabase as any)
       .from("autores")
-      .select("id, nome_completo, status_conciliacao, tentativas_conciliacao")
+      .select("id, nome_completo, status_conciliacao, tentativas_conciliacao, foto_url")
       .eq("status_conciliacao", "revisao_manual")
       .order("nome_completo", { ascending: true })
       .limit(50);
@@ -157,6 +172,89 @@ export const AutoresReprocessamento = () => {
   const toggleStatus = (s: string) => {
     setStatusFiltro((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]);
   };
+
+  // ─── Grades ────────────────────────────────────────────────────────────────
+
+  const valorLog = useCallback((l: LogItem, coluna: string) => {
+    switch (coluna) {
+      case "autor": return l.nome;
+      case "resultado": return l.resultado;
+      case "score": return l.score ?? null;
+      case "mensagem": return l.mensagem ?? null;
+      default: return null;
+    }
+  }, []);
+  const gradeLogs = useGradeLocal({
+    chave: "reprocessamento-autores",
+    linhas: exec?.logs ?? SEM_LOGS,
+    valor: valorLog,
+  });
+  const colunasLogs: ColunaGrade<LogItem>[] = [
+    { id: "autor", rotulo: "Autor", ordenavel: true, className: "font-medium max-w-[260px] truncate", celula: (l) => l.nome },
+    { id: "resultado", rotulo: "Resultado", ordenavel: true, celula: (l) => resultadoBadge(l.resultado) },
+    { id: "score", rotulo: "Score", ordenavel: true, className: "hidden md:table-cell text-xs", celula: (l) => l.score ?? "—" },
+    { id: "mensagem", rotulo: "Mensagem", ordenavel: true, className: "hidden md:table-cell text-xs", celula: (l) => l.mensagem ?? "—" },
+  ];
+
+  const valorRevisao = useCallback((a: AutorRevisao, coluna: string) => {
+    switch (coluna) {
+      case "autor": return a.nome_completo;
+      case "tentativas": return a.tentativas_conciliacao;
+      default: return null;
+    }
+  }, []);
+  const gradeRevisao = useGradeLocal({
+    chave: "reprocessamento-autores-revisao",
+    linhas: revisao,
+    valor: valorRevisao,
+    ordemPadrao: { coluna: "autor", direcao: "asc" },
+  });
+  const colunasRevisao: ColunaGrade<AutorRevisao>[] = [
+    {
+      id: "foto",
+      rotulo: "",
+      className: "w-12",
+      celula: (a) => <ImagemDaGrade url={a.foto_url} tipo="foto" alt={a.nome_completo} />,
+    },
+    { id: "autor", rotulo: "Autor", ordenavel: true, className: "font-medium", celula: (a) => a.nome_completo },
+    { id: "tentativas", rotulo: "Tentativas", ordenavel: true, className: "text-right", celula: (a) => a.tentativas_conciliacao },
+    {
+      id: "acoes",
+      rotulo: <span className="sr-only">Ações</span>,
+      className: "text-right",
+      celula: (a) => (
+        <Button size="sm" variant="outline" onClick={() => setRevisaoAberta(a)}>
+          Revisar
+        </Button>
+      ),
+    },
+  ];
+
+  const valorHistorico = useCallback((h: ExecucaoHistorico, coluna: string) => {
+    switch (coluna) {
+      case "data": return h.iniciado_em;
+      case "status": return h.status;
+      case "solicitado": return h.quantidade_solicitada;
+      case "processado": return h.quantidade_processada;
+      case "sucesso": return h.quantidade_sucesso;
+      case "erros": return h.quantidade_erro;
+      default: return null;
+    }
+  }, []);
+  const gradeHistorico = useGradeLocal({
+    chave: "reprocessamento-autores-historico",
+    linhas: historico,
+    valor: valorHistorico,
+    ordemPadrao: { coluna: "data", direcao: "desc" },
+  });
+  const colunasHistorico: ColunaGrade<ExecucaoHistorico>[] = [
+    { id: "data", rotulo: "Data", ordenavel: true, className: "text-xs", celula: (h) => new Date(h.iniciado_em).toLocaleString("pt-BR") },
+    { id: "status", rotulo: "Status", ordenavel: true, celula: (h) => <Badge variant="outline">{h.status}</Badge> },
+    { id: "solicitado", rotulo: "Solicitado", ordenavel: true, celula: (h) => h.quantidade_solicitada },
+    { id: "processado", rotulo: "Processado", ordenavel: true, celula: (h) => h.quantidade_processada },
+    { id: "sucesso", rotulo: "Sucesso", ordenavel: true, celula: (h) => h.quantidade_sucesso },
+    { id: "erros", rotulo: "Erros", ordenavel: true, celula: (h) => h.quantidade_erro },
+  ];
 
   return (
     <div className="space-y-6">
@@ -274,27 +372,16 @@ export const AutoresReprocessamento = () => {
               {new Date(exec.data).toLocaleString("pt-BR")} · Processados: {exec.processadas} · Conciliados: {exec.sucesso} · Revisão: {exec.revisao_manual} · Não encontrados: {exec.nao_encontrado} · Erros: {exec.erros}
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Autor</TableHead>
-                  <TableHead>Resultado</TableHead>
-                  <TableHead className="hidden md:table-cell">Score</TableHead>
-                  <TableHead className="hidden md:table-cell">Mensagem</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {exec.logs.map((l) => (
-                  <TableRow key={l.autor_id}>
-                    <TableCell className="font-medium max-w-[260px] truncate">{l.nome}</TableCell>
-                    <TableCell>{resultadoBadge(l.resultado)}</TableCell>
-                    <TableCell className="hidden md:table-cell text-xs">{l.score ?? "—"}</TableCell>
-                    <TableCell className="hidden md:table-cell text-xs">{l.mensagem ?? "—"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <CardContent>
+            <GradeAdmin
+              colunas={colunasLogs}
+              linhas={gradeLogs.visiveis}
+              total={gradeLogs.total}
+              controle={gradeLogs.controle}
+              idDaLinha={(l) => l.autor_id}
+              nome={{ singular: "autor", plural: "autores" }}
+              vazio={<p className="text-sm text-muted-foreground">Nenhum autor processado nesta execução.</p>}
+            />
           </CardContent>
         </Card>
       )}
@@ -306,25 +393,15 @@ export const AutoresReprocessamento = () => {
           <CardDescription>Autores com candidatos mas score abaixo do limite automático.</CardDescription>
         </CardHeader>
         <CardContent>
-          {revisao.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum autor aguardando revisão.</p>
-          ) : (
-            <div className="space-y-2">
-              {revisao.map((a) => (
-                <div key={a.id} className="flex items-center justify-between border rounded-md p-3">
-                  <div>
-                    <p className="text-sm font-medium">{a.nome_completo}</p>
-                    <p className="text-xs text-muted-foreground">
-                      Tentativas: {a.tentativas_conciliacao}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => setRevisaoAberta(a)}>
-                    Revisar
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
+          <GradeAdmin
+            colunas={colunasRevisao}
+            linhas={gradeRevisao.visiveis}
+            total={gradeRevisao.total}
+            controle={gradeRevisao.controle}
+            idDaLinha={(a) => a.id}
+            nome={{ singular: "autor", plural: "autores" }}
+            vazio={<p className="text-sm text-muted-foreground">Nenhum autor aguardando revisão.</p>}
+          />
         </CardContent>
       </Card>
 
@@ -334,35 +411,16 @@ export const AutoresReprocessamento = () => {
           <CardTitle className="text-base">Histórico de execuções</CardTitle>
           <CardDescription>Últimas 10 execuções de reprocessamento de autores.</CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          {historico.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhuma execução registrada.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Solicitado</TableHead>
-                  <TableHead>Processado</TableHead>
-                  <TableHead>Sucesso</TableHead>
-                  <TableHead>Erros</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {historico.map((h) => (
-                  <TableRow key={h.id}>
-                    <TableCell className="text-xs">{new Date(h.iniciado_em).toLocaleString("pt-BR")}</TableCell>
-                    <TableCell><Badge variant="outline">{h.status}</Badge></TableCell>
-                    <TableCell>{h.quantidade_solicitada}</TableCell>
-                    <TableCell>{h.quantidade_processada}</TableCell>
-                    <TableCell>{h.quantidade_sucesso}</TableCell>
-                    <TableCell>{h.quantidade_erro}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+        <CardContent>
+          <GradeAdmin
+            colunas={colunasHistorico}
+            linhas={gradeHistorico.visiveis}
+            total={gradeHistorico.total}
+            controle={gradeHistorico.controle}
+            idDaLinha={(h) => h.id}
+            nome={{ singular: "execução", plural: "execuções" }}
+            vazio={<p className="text-sm text-muted-foreground">Nenhuma execução registrada.</p>}
+          />
         </CardContent>
       </Card>
 

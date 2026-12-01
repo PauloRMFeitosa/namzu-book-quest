@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -12,12 +11,22 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { contemBusca } from "@/lib/gradeAdmin";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 
 type Genero = { id: string; nome: string };
 type Interesse = { id: string; nome: string };
 type Mapeamento = { id: string; interesse_id: string; genero_id: string; peso: number };
 
 type Filtro = "todos" | "mapeados" | "pendentes";
+
+type LinhaGenero = {
+  genero: Genero;
+  obras: number;
+  mapeamentos: Mapeamento[];
+  status: "mapeado" | "pendente";
+};
 
 export const MapeamentoGenerosTab = () => {
   const qc = useQueryClient();
@@ -72,7 +81,7 @@ export const MapeamentoGenerosTab = () => {
 
   const interessesById = useMemo(() => Object.fromEntries(interesses.map(i => [i.id, i])), [interesses]);
 
-  const linhas = useMemo(() => {
+  const linhas = useMemo<LinhaGenero[]>(() => {
     return generos.map(g => {
       const maps = mapeamentos.filter(m => m.genero_id === g.id);
       return {
@@ -87,17 +96,85 @@ export const MapeamentoGenerosTab = () => {
   const linhasFiltradas = useMemo(() => {
     let arr = linhas;
     if (busca.trim()) {
-      const q = busca.toLowerCase();
-      arr = arr.filter(l => l.genero.nome.toLowerCase().includes(q));
+      arr = arr.filter(l => contemBusca(busca, l.genero.nome));
     }
     if (filtro !== "todos") {
       arr = arr.filter(l => (filtro === "mapeados" ? l.status === "mapeado" : l.status === "pendente"));
     }
+    // Ordem de partida (sem ordenação escolhida na grade): pendentes primeiro, depois por número de obras.
     return [...arr].sort((a, b) => {
       if (a.status !== b.status) return a.status === "pendente" ? -1 : 1;
       return b.obras - a.obras;
     });
   }, [linhas, busca, filtro]);
+
+  const valor = useCallback((l: LinhaGenero, coluna: string) => {
+    switch (coluna) {
+      case "genero": return l.genero.nome;
+      case "obras": return l.obras;
+      case "interesses": return l.mapeamentos.length;
+      case "status": return l.status === "mapeado" ? "Mapeado" : "Pendente";
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "mapeamento-generos",
+    linhas: linhasFiltradas,
+    valor,
+    dependencias: [busca, filtro],
+  });
+
+  const colunas: ColunaGrade<LinhaGenero>[] = [
+    {
+      id: "genero",
+      rotulo: "Gênero",
+      ordenavel: true,
+      className: "font-medium",
+      celula: (l) => (
+        <button
+          type="button"
+          onClick={() => setGeneroSelId(l.genero.id)}
+          className="text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        >
+          {l.genero.nome}
+        </button>
+      ),
+    },
+    { id: "obras", rotulo: "Obras", ordenavel: true, className: "text-right", celula: (l) => l.obras },
+    {
+      id: "interesses",
+      rotulo: "Interesses mapeados",
+      ordenavel: true,
+      celula: (l) => (
+        <button
+          type="button"
+          onClick={() => setGeneroSelId(l.genero.id)}
+          className="flex flex-wrap gap-1 text-left"
+          aria-label={`Editar interesses de ${l.genero.nome}`}
+        >
+          {l.mapeamentos.length === 0 && (
+            <span className="text-xs text-muted-foreground">—</span>
+          )}
+          {l.mapeamentos.map(m => (
+            <Badge key={m.id} variant="secondary" className="font-normal">
+              {interessesById[m.interesse_id]?.nome ?? "?"} ({m.peso})
+            </Badge>
+          ))}
+        </button>
+      ),
+    },
+    {
+      id: "status",
+      rotulo: "Status",
+      ordenavel: true,
+      className: "text-right",
+      celula: (l) => (
+        <Badge variant={l.status === "mapeado" ? "default" : "outline"}>
+          {l.status === "mapeado" ? "Mapeado" : "Pendente"}
+        </Badge>
+      ),
+    },
+  ];
 
   const totalGeneros = generos.length;
   const totalInteresses = interesses.length;
@@ -142,53 +219,16 @@ export const MapeamentoGenerosTab = () => {
         </Select>
       </div>
 
-      <div className="border rounded-md">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Gênero</TableHead>
-              <TableHead className="text-right">Obras</TableHead>
-              <TableHead>Interesses mapeados</TableHead>
-              <TableHead className="text-right">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {linhasFiltradas.map(l => (
-              <TableRow
-                key={l.genero.id}
-                className="cursor-pointer"
-                onClick={() => setGeneroSelId(l.genero.id)}
-              >
-                <TableCell className="font-medium">{l.genero.nome}</TableCell>
-                <TableCell className="text-right">{l.obras}</TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {l.mapeamentos.length === 0 && (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                    {l.mapeamentos.map(m => (
-                      <Badge key={m.id} variant="secondary" className="font-normal">
-                        {interessesById[m.interesse_id]?.nome ?? "?"} ({m.peso})
-                      </Badge>
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Badge variant={l.status === "mapeado" ? "default" : "outline"}>
-                    {l.status === "mapeado" ? "Mapeado" : "Pendente"}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-            {linhasFiltradas.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                  Nenhum gênero encontrado.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+      <div className="border rounded-md p-2">
+        <GradeAdmin
+          colunas={colunas}
+          linhas={visiveis}
+          total={total}
+          controle={controle}
+          idDaLinha={(l) => l.genero.id}
+          nome={{ singular: "gênero", plural: "gêneros" }}
+          vazio={<p className="text-center text-sm text-muted-foreground py-8">Nenhum gênero encontrado.</p>}
+        />
       </div>
 
       <Sheet open={!!generoSel} onOpenChange={(o) => !o && setGeneroSelId(null)}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,6 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,10 +13,10 @@ import { Plus, Shield, ShieldOff, Pencil, Trash2, Users } from "lucide-react";
 import { AdminConfirmDialog } from "../components/AdminConfirmDialog";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminSearchBar } from "../components/AdminSearchBar";
-import { AdminSortableHead } from "../components/AdminSortableHead";
-import { AdminPageSizeSelect, PageSize } from "../components/AdminPageSizeSelect";
 import { AdminModal } from "../components/AdminModal";
-import { useSortable } from "../hooks/useSortable";
+import { GradeAdmin, type ColunaGrade } from "../components/GradeAdmin";
+import { useGradeLocal } from "../hooks/useGradeAdmin";
+import { contemBusca } from "@/lib/gradeAdmin";
 
 const getInitials = (name?: string, email?: string) => {
   if (name?.trim()) {
@@ -72,19 +71,27 @@ export const UsuariosTab = () => {
   };
   useEffect(() => { load(); }, []);
 
-  const filtered = rows.filter((u) => {
-    const q = search.toLowerCase();
-    return (u.full_name ?? "").toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q);
-  });
+  const filtered = useMemo(() => rows.filter((u) => contemBusca(search, u.full_name, u.email)), [rows, search]);
 
-  const [pageSize, setPageSize] = useState<PageSize>(100);
-  const { sorted, sort, toggle } = useSortable(filtered, (row, col) => {
-    if (col === "nome") return row.full_name ?? row.email ?? "";
-    if (col === "nivel") return row.nivel ?? 1;
-    if (col === "xp_total") return row.xp_total ?? 0;
-    return (row as any)[col] ?? "";
+  const valor = useCallback(
+    (u: any, coluna: string) => {
+      switch (coluna) {
+        case "nome": return u.full_name || u.email || "";
+        case "nivel": return u.nivel ?? 1;
+        case "xp_total": return u.xp_total ?? 0;
+        case "papel": return admins.has(u.user_id) ? "Admin" : "Membro";
+        default: return null;
+      }
+    },
+    [admins],
+  );
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "usuarios",
+    linhas: filtered,
+    valor,
+    ordemPadrao: { coluna: "xp_total", direcao: "desc" },
+    dependencias: [search],
   });
-  const paged = sorted.slice(0, pageSize);
 
   const totalXP = filtered.reduce((acc, u) => acc + (u.xp_total ?? 0), 0);
   const adminCount = filtered.filter((u) => admins.has(u.user_id)).length;
@@ -143,6 +150,56 @@ export const UsuariosTab = () => {
     setDeleteTarget(null); load();
   };
 
+  const colunas: ColunaGrade<any>[] = [
+    {
+      id: "nome",
+      rotulo: "Usuário",
+      ordenavel: true,
+      celula: (u) => (
+        <div className="flex items-center gap-2">
+          <Avatar className="h-7 w-7">
+            <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
+              {getInitials(u.full_name, u.email)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="text-sm font-medium truncate">{u.full_name ?? "—"}</p>
+            <p className="text-xs text-muted-foreground truncate">{u.email ?? "—"}</p>
+          </div>
+        </div>
+      ),
+    },
+    { id: "nivel", rotulo: "Nível", ordenavel: true, celula: (u) => u.nivel ?? 1 },
+    { id: "xp_total", rotulo: "XP", ordenavel: true, celula: (u) => (u.xp_total ?? 0).toLocaleString("pt-BR") },
+    {
+      id: "papel",
+      rotulo: "Papel",
+      ordenavel: true,
+      celula: (u) =>
+        admins.has(u.user_id) ? (
+          <Badge variant="secondary" className="gap-1 text-xs"><Shield className="h-3 w-3" /> Admin</Badge>
+        ) : (
+          <Badge variant="outline" className="text-xs text-muted-foreground">Membro</Badge>
+        ),
+    },
+    {
+      id: "acoes",
+      rotulo: "Ações",
+      celula: (u) => {
+        const isAdmin = admins.has(u.user_id);
+        return (
+          <div className="flex gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setToggleTarget({ userId: u.user_id, isAdmin })} title={isAdmin ? "Remover admin" : "Tornar admin"}>
+              {isAdmin ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => startEdit(u.user_id)} title="Editar"><Pencil className="w-4 h-4" /></Button>
+            <Button size="sm" variant="ghost" className="text-destructive" disabled={u.user_id === me?.id} onClick={() => setDeleteTarget(u.user_id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -159,73 +216,21 @@ export const UsuariosTab = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <p className="text-sm text-muted-foreground">Carregando…</p>
-          ) : filtered.length === 0 ? (
-            <AdminEmptyState icon={Users} title="Nenhum usuário encontrado" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há usuários cadastrados."} />
-          ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <AdminSortableHead col="nome" label="Usuário" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="nivel" label="Nível" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="xp_total" label="XP" sort={sort} onToggle={toggle} />
-                    <TableHead>Papel</TableHead>
-                    <TableHead>Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paged.map((u) => {
-                    const isAdmin = admins.has(u.user_id);
-                    return (
-                      <TableRow key={u.user_id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Avatar className="h-7 w-7">
-                              <AvatarFallback className="text-[10px] bg-primary/10 text-primary">
-                                {getInitials(u.full_name, u.email)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium truncate">{u.full_name ?? "—"}</p>
-                              <p className="text-xs text-muted-foreground truncate">{u.email ?? "—"}</p>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>{u.nivel ?? 1}</TableCell>
-                        <TableCell>{(u.xp_total ?? 0).toLocaleString("pt-BR")}</TableCell>
-                        <TableCell>
-                          {isAdmin ? (
-                            <Badge variant="secondary" className="gap-1 text-xs"><Shield className="h-3 w-3" /> Admin</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-xs text-muted-foreground">Membro</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex gap-1">
-                            <Button size="sm" variant="ghost" onClick={() => setToggleTarget({ userId: u.user_id, isAdmin })} title={isAdmin ? "Remover admin" : "Tornar admin"}>
-                              {isAdmin ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
-                            </Button>
-                            <Button size="sm" variant="ghost" onClick={() => startEdit(u.user_id)} title="Editar"><Pencil className="w-4 h-4" /></Button>
-                            <Button size="sm" variant="ghost" className="text-destructive" disabled={u.user_id === me?.id} onClick={() => setDeleteTarget(u.user_id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-              <div className="flex items-center gap-4 pt-3 border-t mt-1 text-xs text-muted-foreground">
-                <span>{paged.length < filtered.length ? `Exibindo ${paged.length} de ${filtered.length}` : `${filtered.length} usuário${filtered.length !== 1 ? "s" : ""}`}</span>
-                <span>·</span>
-                <span>{adminCount} admin{adminCount !== 1 ? "s" : ""}</span>
-                <span>·</span>
-                <span>{totalXP.toLocaleString("pt-BR")} XP total</span>
-                <AdminPageSizeSelect value={pageSize} onChange={setPageSize} />
-              </div>
-            </>
+          {!loading && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              {adminCount} admin{adminCount !== 1 ? "s" : ""} · {totalXP.toLocaleString("pt-BR")} XP total
+            </p>
           )}
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(u) => u.user_id}
+            nome={{ singular: "usuário", plural: "usuários" }}
+            carregando={loading}
+            vazio={<AdminEmptyState icon={Users} title="Nenhum usuário encontrado" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há usuários cadastrados."} />}
+          />
         </CardContent>
       </Card>
 

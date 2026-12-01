@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { GradeAdmin, type ColunaGrade } from "../components/GradeAdmin";
+import { useGradeLocal } from "../hooks/useGradeAdmin";
 
 export const GamificacaoTab = () => {
   const [stats, setStats] = useState({ totalUsers: 0, totalXP: 0, conquistas: 0 });
@@ -26,6 +27,37 @@ export const GamificacaoTab = () => {
     load();
   }, []);
 
+  // Posição no ranking pela ordem de XP, que não muda ao reordenar a grade.
+  const posicao = useMemo(() => new Map(top.map((p, i) => [p.user_id, i + 1])), [top]);
+
+  const valor = useCallback(
+    (p: any, coluna: string) => {
+      switch (coluna) {
+        case "posicao": return posicao.get(p.user_id) ?? null;
+        case "usuario": return p.user_id;
+        case "nivel": return p.nivel ?? 0;
+        case "xp_total": return p.xp_total ?? 0;
+        case "streak_atual": return p.streak_atual ?? 0;
+        default: return null;
+      }
+    },
+    [posicao],
+  );
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "gamificacao-ranking",
+    linhas: top,
+    valor,
+    ordemPadrao: { coluna: "xp_total", direcao: "desc" },
+  });
+
+  const colunas: ColunaGrade<any>[] = [
+    { id: "posicao", rotulo: "#", ordenavel: true, className: "tabular-nums", celula: (p) => posicao.get(p.user_id) },
+    { id: "usuario", rotulo: "Usuário", ordenavel: true, className: "font-mono text-xs", celula: (p) => `${p.user_id.slice(0, 8)}…` },
+    { id: "nivel", rotulo: "Nível", ordenavel: true, celula: (p) => p.nivel },
+    { id: "xp_total", rotulo: "XP", ordenavel: true, celula: (p) => p.xp_total },
+    { id: "streak_atual", rotulo: "Streak", ordenavel: true, celula: (p) => p.streak_atual },
+  ];
+
   if (loading) return <p className="text-sm text-muted-foreground py-6">Carregando…</p>;
 
   return (
@@ -39,25 +71,15 @@ export const GamificacaoTab = () => {
       <Card>
         <CardHeader><CardTitle className="text-base">Top 20 — Ranking</CardTitle></CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow><TableHead>#</TableHead><TableHead>Usuário</TableHead><TableHead>Nível</TableHead><TableHead>XP</TableHead><TableHead>Streak</TableHead></TableRow>
-            </TableHeader>
-            <TableBody>
-              {top.map((p, i) => (
-                <TableRow key={p.user_id}>
-                  <TableCell>{i + 1}</TableCell>
-                  <TableCell className="font-mono text-xs">{p.user_id.slice(0, 8)}…</TableCell>
-                  <TableCell>{p.nivel}</TableCell>
-                  <TableCell>{p.xp_total}</TableCell>
-                  <TableCell>{p.streak_atual}</TableCell>
-                </TableRow>
-              ))}
-              {top.length === 0 && (
-                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Sem dados</TableCell></TableRow>
-              )}
-            </TableBody>
-          </Table>
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(p) => p.user_id}
+            nome={{ singular: "usuário", plural: "usuários" }}
+            vazio={<p className="py-6 text-center text-sm text-muted-foreground">Sem dados</p>}
+          />
         </CardContent>
       </Card>
     </div>

@@ -3,9 +3,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tag, Loader2, RefreshCcw, BookOpen } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 
 type Resumo = {
   total: number;
@@ -35,6 +36,11 @@ type Execucao = {
 
 const fonteLabel = (f: string) =>
   f === "google_books" ? "Google Books" : f === "open_library" ? "Open Library" : "Nenhuma";
+
+// Referência estável para a grade não reordenar a cada render quando ainda não há execução.
+const SEM_LOGS: LogItem[] = [];
+
+const generosDoLog = (l: LogItem) => (l.generos?.length ? l.generos.join(", ") : l.erro ?? null);
 
 const resultadoBadge = (r: LogItem["resultado"]) => {
   if (r === "sucesso") return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Sucesso</Badge>;
@@ -104,6 +110,33 @@ export const GenerosReprocessamento = () => {
       setRunning(null);
     }
   };
+
+  const valorLog = useCallback((l: LogItem, coluna: string) => {
+    switch (coluna) {
+      case "obra": return l.titulo;
+      case "fonte": return fonteLabel(l.fonte);
+      case "resultado": return l.resultado;
+      case "generos": return generosDoLog(l);
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "reprocessamento-generos",
+    linhas: exec?.logs ?? SEM_LOGS,
+    valor: valorLog,
+  });
+  const colunas: ColunaGrade<LogItem>[] = [
+    { id: "obra", rotulo: "Obra", ordenavel: true, className: "font-medium max-w-[260px] truncate", celula: (l) => l.titulo },
+    { id: "fonte", rotulo: "Fonte", ordenavel: true, className: "text-xs text-muted-foreground", celula: (l) => fonteLabel(l.fonte) },
+    { id: "resultado", rotulo: "Resultado", ordenavel: true, celula: (l) => resultadoBadge(l.resultado) },
+    {
+      id: "generos",
+      rotulo: "Gêneros",
+      ordenavel: true,
+      className: "hidden md:table-cell text-xs",
+      celula: (l) => generosDoLog(l) ?? "—",
+    },
+  ];
 
   const obrasSemGeneroComIsbn = resumo
     ? Math.min(resumo.semGenero, resumo.comIsbn) // estimativa
@@ -182,29 +215,16 @@ export const GenerosReprocessamento = () => {
               {exec.sucesso} · Sem retorno: {exec.sem_retorno} · Fonte: {exec.fonte}
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Obra</TableHead>
-                  <TableHead>Fonte</TableHead>
-                  <TableHead>Resultado</TableHead>
-                  <TableHead className="hidden md:table-cell">Gêneros</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {exec.logs.map((l) => (
-                  <TableRow key={l.obra_id}>
-                    <TableCell className="font-medium max-w-[260px] truncate">{l.titulo}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{fonteLabel(l.fonte)}</TableCell>
-                    <TableCell>{resultadoBadge(l.resultado)}</TableCell>
-                    <TableCell className="hidden md:table-cell text-xs">
-                      {l.generos?.length ? l.generos.join(", ") : l.erro ?? "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+          <CardContent>
+            <GradeAdmin
+              colunas={colunas}
+              linhas={visiveis}
+              total={total}
+              controle={controle}
+              idDaLinha={(l) => l.obra_id}
+              nome={{ singular: "obra", plural: "obras" }}
+              vazio={<p className="text-sm text-muted-foreground">Nenhuma obra processada nesta execução.</p>}
+            />
           </CardContent>
         </Card>
       )}
