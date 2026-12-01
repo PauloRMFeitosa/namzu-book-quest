@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,15 +15,18 @@ import { CapaUploader } from "@/components/clubes/shared/CapaUploader";
 import { AdminConfirmDialog } from "../components/AdminConfirmDialog";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminSearchBar } from "../components/AdminSearchBar";
-import { AdminSortableHead } from "../components/AdminSortableHead";
-import { AdminPageSizeSelect, PageSize } from "../components/AdminPageSizeSelect";
 import { AdminModal } from "../components/AdminModal";
-import { useSortable } from "../hooks/useSortable";
+import { GradeAdmin, type ColunaGrade } from "../components/GradeAdmin";
+import { useGradeLocal } from "../hooks/useGradeAdmin";
+import { contemBusca } from "@/lib/gradeAdmin";
 import { Link } from "react-router-dom";
 import { useAdminPainel } from "@/hooks/admin/useAdminPainel";
-import { haQuantoTempo, situacaoDoClube, type ClubeNoPainel } from "@/lib/adminPainel";
+import { haQuantoTempo, situacaoDoClube, type ClubeNoPainel, type SituacaoDoClube } from "@/lib/adminPainel";
 import { quandoDoEncontro } from "@/lib/encontros";
 import { SeloDaSituacao } from "@/components/painel/PartesDoPainel";
+
+// Ordem da coluna Situação: do clube em uso ao desativado.
+const ORDEM_DA_SITUACAO: Record<SituacaoDoClube, number> = { em_uso: 0, parado: 1, sem_uso: 2, desativado: 3 };
 
 const empty = { nome: "", descricao: "", objetivo: "", regras: "", capa: "", duracao_tipo: "continuo", preco: 0, categoria: "", visibilidade: "publico" };
 
@@ -48,24 +50,39 @@ export const ClubesTab = () => {
 
   // Organizador, membros e atividade vêm do painel do Admin (90 dias).
   const { data: painel } = useAdminPainel(90);
-  const noPainel = new Map<string, ClubeNoPainel>((painel?.clubes ?? []).map((c) => [c.id, c]));
+  const noPainel = useMemo(
+    () => new Map<string, ClubeNoPainel>((painel?.clubes ?? []).map((c) => [c.id, c])),
+    [painel],
+  );
 
-  const filtered = rows.filter((r) => {
-    const termo = search.toLowerCase();
-    return r.nome?.toLowerCase().includes(termo) || (noPainel.get(r.id)?.organizador ?? "").toLowerCase().includes(termo);
-  });
+  const filtered = useMemo(
+    () => rows.filter((r) => contemBusca(search, r.nome, noPainel.get(r.id)?.organizador)),
+    [rows, search, noPainel],
+  );
 
-  const [pageSize, setPageSize] = useState<PageSize>(100);
-  const { sorted, sort, toggle } = useSortable(filtered, (row, col) => {
-    if (col === "nome") return row.nome ?? "";
-    if (col === "organizador") return noPainel.get(row.id)?.organizador ?? "";
-    if (col === "membros") return noPainel.get(row.id)?.membros ?? 0;
-    if (col === "acoes") return noPainel.get(row.id)?.acoes_no_periodo ?? 0;
-    if (col === "ultima") return noPainel.get(row.id)?.ultima_atividade ?? "";
-    if (col === "is_ativo") return row.is_ativo ? 1 : 0;
-    return "";
+  const valor = useCallback(
+    (r: any, coluna: string) => {
+      const p = noPainel.get(r.id);
+      switch (coluna) {
+        case "nome": return r.nome ?? "";
+        case "organizador": return p?.organizador ?? null;
+        case "situacao": return ORDEM_DA_SITUACAO[situacaoDoClube({ ativo: r.is_ativo, ultima_atividade: p?.ultima_atividade ?? null })];
+        case "membros": return p?.membros ?? null;
+        case "trilha": return p?.livros_na_trilha ?? null;
+        case "acoes": return p?.acoes_no_periodo ?? null;
+        case "ultima": return p?.ultima_atividade ?? null;
+        case "proximo": return p?.proximo_encontro ?? null;
+        default: return null;
+      }
+    },
+    [noPainel],
+  );
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "clubes",
+    linhas: filtered,
+    valor,
+    dependencias: [search],
   });
-  const paged = sorted.slice(0, pageSize);
 
   const ativos = filtered.filter((r) => r.is_ativo).length;
   const inativos = filtered.length - ativos;
@@ -166,6 +183,87 @@ export const ClubesTab = () => {
     </div>
   );
 
+  const colunas: ColunaGrade<any>[] = [
+    {
+      id: "nome",
+      rotulo: "Clube",
+      ordenavel: true,
+      className: "font-medium min-w-[12rem]",
+      celula: (r) => (
+        <>
+          <Link to={`/clubes/${r.id}`} className="hover:underline">{r.nome}</Link>
+          <p className="text-xs text-muted-foreground font-normal">{r.visibilidade === "privado" ? "Privado" : "Público"}</p>
+        </>
+      ),
+    },
+    { id: "organizador", rotulo: "Organizador", ordenavel: true, className: "text-sm", celula: (r) => noPainel.get(r.id)?.organizador ?? "—" },
+    {
+      id: "situacao",
+      rotulo: "Situação",
+      ordenavel: true,
+      celula: (r) => (
+        <SeloDaSituacao situacao={situacaoDoClube({ ativo: r.is_ativo, ultima_atividade: noPainel.get(r.id)?.ultima_atividade ?? null })} />
+      ),
+    },
+    {
+      id: "membros",
+      rotulo: "Membros",
+      ordenavel: true,
+      className: "tabular-nums",
+      celula: (r) => {
+        const p = noPainel.get(r.id);
+        return (
+          <>
+            {p?.membros ?? "—"}
+            {p && p.pendentes > 0 && <span className="text-xs text-muted-foreground"> (+{p.pendentes} pendentes)</span>}
+          </>
+        );
+      },
+    },
+    {
+      id: "trilha",
+      rotulo: "Trilha",
+      ordenavel: true,
+      className: "tabular-nums text-sm text-muted-foreground",
+      celula: (r) => {
+        const p = noPainel.get(r.id);
+        return p ? `${p.livros_na_trilha} ${p.livros_na_trilha === 1 ? "livro" : "livros"}` : "—";
+      },
+    },
+    { id: "acoes", rotulo: "Ações (90 dias)", ordenavel: true, className: "tabular-nums", celula: (r) => noPainel.get(r.id)?.acoes_no_periodo ?? "—" },
+    {
+      id: "ultima",
+      rotulo: "Última ação",
+      ordenavel: true,
+      className: "text-sm text-muted-foreground",
+      celula: (r) => {
+        const p = noPainel.get(r.id);
+        return p ? haQuantoTempo(p.ultima_atividade) : "—";
+      },
+    },
+    {
+      id: "proximo",
+      rotulo: "Próximo encontro",
+      ordenavel: true,
+      className: "text-sm text-muted-foreground",
+      celula: (r) => {
+        const p = noPainel.get(r.id);
+        return p?.proximo_encontro ? quandoDoEncontro(p.proximo_encontro) : "Nenhum";
+      },
+    },
+    {
+      id: "gerir",
+      rotulo: "Gerir",
+      celula: (r) => (
+        <div className="flex gap-1">
+          <Button size="sm" variant="ghost" className="text-xs px-2 h-7" onClick={() => toggle2(r.id, r.is_ativo)}>{r.is_ativo ? "Desativar" : "Ativar"}</Button>
+          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar"><Pencil className="w-4 h-4" /></Button>
+          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -182,73 +280,22 @@ export const ClubesTab = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {filtered.length === 0 ? (
-            <AdminEmptyState icon={Building2} title="Nenhum clube encontrado" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há clubes cadastrados."} actionLabel="Novo clube" onAction={openCreate} />
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-              <Table className="min-w-[900px]">
-                <TableHeader>
-                  <TableRow>
-                    <AdminSortableHead col="nome" label="Clube" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="organizador" label="Organizador" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="is_ativo" label="Situação" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="membros" label="Membros" sort={sort} onToggle={toggle} />
-                    <TableHead>Trilha</TableHead>
-                    <AdminSortableHead col="acoes" label="Ações (90 dias)" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="ultima" label="Última ação" sort={sort} onToggle={toggle} />
-                    <TableHead>Próximo encontro</TableHead>
-                    <TableHead>Gerir</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paged.map((r) => {
-                    const p = noPainel.get(r.id);
-                    return (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-medium">
-                        <Link to={`/clubes/${r.id}`} className="hover:underline">{r.nome}</Link>
-                        <p className="text-xs text-muted-foreground font-normal">{r.visibilidade === "privado" ? "Privado" : "Público"}</p>
-                      </TableCell>
-                      <TableCell className="text-sm">{p?.organizador ?? "—"}</TableCell>
-                      <TableCell>
-                        <SeloDaSituacao situacao={situacaoDoClube({ ativo: r.is_ativo, ultima_atividade: p?.ultima_atividade ?? null })} />
-                      </TableCell>
-                      <TableCell className="tabular-nums">
-                        {p?.membros ?? "—"}
-                        {p && p.pendentes > 0 && <span className="text-xs text-muted-foreground"> (+{p.pendentes} pendentes)</span>}
-                      </TableCell>
-                      <TableCell className="tabular-nums text-sm text-muted-foreground">
-                        {p ? `${p.livros_na_trilha} ${p.livros_na_trilha === 1 ? "livro" : "livros"}` : "—"}
-                      </TableCell>
-                      <TableCell className="tabular-nums">{p?.acoes_no_periodo ?? "—"}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{p ? haQuantoTempo(p.ultima_atividade) : "—"}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {p?.proximo_encontro ? quandoDoEncontro(p.proximo_encontro) : "Nenhum"}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <Button size="sm" variant="ghost" className="text-xs px-2 h-7" onClick={() => toggle2(r.id, r.is_ativo)}>{r.is_ativo ? "Desativar" : "Ativar"}</Button>
-                          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar"><Pencil className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-              </div>
-              <div className="flex items-center gap-4 pt-3 border-t mt-1 text-xs text-muted-foreground">
-                <span>{paged.length < filtered.length ? `Exibindo ${paged.length} de ${filtered.length}` : `${filtered.length} clube${filtered.length !== 1 ? "s" : ""}`}</span>
-                <span>·</span>
-                <span className="text-green-600 dark:text-green-400">{ativos} ativo{ativos !== 1 ? "s" : ""}</span>
-                <span>·</span>
-                <span>{inativos} inativo{inativos !== 1 ? "s" : ""}</span>
-                <AdminPageSizeSelect value={pageSize} onChange={setPageSize} />
-              </div>
-            </>
+          {filtered.length > 0 && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              <span className="text-green-600 dark:text-green-400">{ativos} ativo{ativos !== 1 ? "s" : ""}</span>
+              {" · "}
+              {inativos} inativo{inativos !== 1 ? "s" : ""}
+            </p>
           )}
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(r) => r.id}
+            nome={{ singular: "clube", plural: "clubes" }}
+            vazio={<AdminEmptyState icon={Building2} title="Nenhum clube encontrado" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há clubes cadastrados."} actionLabel="Novo clube" onAction={openCreate} />}
+          />
         </CardContent>
       </Card>
 

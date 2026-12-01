@@ -1,12 +1,13 @@
-import { Fragment, useState } from "react";
+import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { RefreshCcw, ChevronDown, ChevronRight, Activity, Shield, Star, Zap } from "lucide-react";
+import { RefreshCcw, ChevronDown, ChevronRight, Activity, Shield, Zap, X } from "lucide-react";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,6 +22,15 @@ type Execucao = {
   status: string;
   iniciado_em: string;
   finalizado_em: string | null;
+};
+
+type LogXp = {
+  id: string;
+  user_id: string;
+  acao: string;
+  xp_ganho: number;
+  clube_id: string | null;
+  created_at: string;
 };
 
 type ExecucaoItem = {
@@ -122,6 +132,92 @@ const JobsSection = () => {
     setLoadingItems(null);
   };
 
+  const valorExecucao = useCallback((e: Execucao, coluna: string) => {
+    switch (coluna) {
+      case "iniciado": return e.iniciado_em;
+      case "job": return tipoLabel(e.tipo_processo);
+      case "fonte": return e.fonte;
+      case "solicitadas": return e.quantidade_solicitada;
+      case "processadas": return e.quantidade_processada;
+      case "sucesso": return e.quantidade_sucesso;
+      case "erros": return e.quantidade_erro;
+      case "duracao":
+        return e.finalizado_em ? new Date(e.finalizado_em).getTime() - new Date(e.iniciado_em).getTime() : null;
+      case "status": return e.status;
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "jobs-execucoes",
+    linhas: execucoes,
+    valor: valorExecucao,
+    ordemPadrao: { coluna: "iniciado", direcao: "desc" },
+  });
+
+  const colunas: ColunaGrade<Execucao>[] = [
+    {
+      id: "expandir",
+      rotulo: <span className="sr-only">Itens</span>,
+      className: "w-6 pr-0 pl-3",
+      celula: (e) => (
+        <button
+          type="button"
+          onClick={() => toggleExpand(e.id)}
+          aria-expanded={expanded === e.id}
+          aria-label={expanded === e.id ? "Esconder itens da execução" : "Ver itens da execução"}
+          className="rounded-sm p-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {expanded === e.id
+            ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+            : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
+        </button>
+      ),
+    },
+    {
+      id: "iniciado",
+      rotulo: "Iniciado em",
+      ordenavel: true,
+      className: "text-xs whitespace-nowrap",
+      celula: (e) => (
+        <>
+          <span className="font-medium" title={fmtDt(e.iniciado_em)}>
+            {tempoRelativo(e.iniciado_em)}
+          </span>
+          <br />
+          <span className="text-muted-foreground text-[10px]">
+            {new Date(e.iniciado_em).toLocaleDateString("pt-BR")}
+          </span>
+        </>
+      ),
+    },
+    { id: "job", rotulo: "Job", ordenavel: true, className: "text-xs font-medium", celula: (e) => tipoLabel(e.tipo_processo) },
+    { id: "fonte", rotulo: "Fonte", ordenavel: true, className: "text-xs text-muted-foreground", celula: (e) => e.fonte },
+    { id: "solicitadas", rotulo: "Solicitadas", ordenavel: true, className: "text-right text-xs", celula: (e) => e.quantidade_solicitada },
+    { id: "processadas", rotulo: "Processadas", ordenavel: true, className: "text-right text-xs", celula: (e) => e.quantidade_processada },
+    {
+      id: "sucesso",
+      rotulo: <span className="text-emerald-700 dark:text-emerald-400">Sucesso</span>,
+      ordenavel: true,
+      className: "text-right text-xs text-emerald-600 dark:text-emerald-400 font-medium",
+      celula: (e) => e.quantidade_sucesso,
+    },
+    {
+      id: "erros",
+      rotulo: <span className="text-destructive">Erros</span>,
+      ordenavel: true,
+      className: "text-right text-xs text-destructive font-medium",
+      celula: (e) => (e.quantidade_erro > 0 ? e.quantidade_erro : "—"),
+    },
+    {
+      id: "duracao",
+      rotulo: "Duração",
+      ordenavel: true,
+      className: "text-xs text-muted-foreground",
+      celula: (e) => duracao(e.iniciado_em, e.finalizado_em),
+    },
+    { id: "status", rotulo: "Status", ordenavel: true, celula: (e) => statusBadge(e.status) },
+  ];
+
   return (
     <div className="space-y-4">
       {/* Cards de resumo por tipo */}
@@ -181,110 +277,81 @@ const JobsSection = () => {
             <RefreshCcw className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`} />
           </Button>
         </CardHeader>
-        <CardContent className="overflow-x-auto p-0">
-          {execucoes.length === 0 && !isLoading ? (
-            <p className="text-sm text-muted-foreground p-6">Nenhuma execução registrada.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-6" />
-                  <TableHead>Iniciado em</TableHead>
-                  <TableHead>Job</TableHead>
-                  <TableHead>Fonte</TableHead>
-                  <TableHead className="text-right">Solicitadas</TableHead>
-                  <TableHead className="text-right">Processadas</TableHead>
-                  <TableHead className="text-right text-emerald-700">Sucesso</TableHead>
-                  <TableHead className="text-right text-destructive">Erros</TableHead>
-                  <TableHead>Duração</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {execucoes.map((e) => (
-                  <Fragment key={e.id}>
-                    <TableRow
-                      className="cursor-pointer hover:bg-muted/40"
-                      onClick={() => toggleExpand(e.id)}
+        <CardContent className="space-y-4">
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(e) => e.id}
+            nome={{ singular: "execução", plural: "execuções" }}
+            carregando={isLoading}
+            vazio={<p className="text-sm text-muted-foreground py-2">Nenhuma execução registrada.</p>}
+            classeDaLinha={(e) => (expanded === e.id ? "bg-muted/40" : undefined)}
+            detalhe={(e) =>
+              expanded === e.id ? (
+                <div className="rounded-md border bg-muted/20 px-4 py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium">
+                      Itens da execução · {tipoLabel(e.tipo_processo)} · {fmtDt(e.iniciado_em)}
+                    </p>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7"
+                      onClick={() => setExpanded(null)}
+                      aria-label="Fechar itens da execução"
                     >
-                      <TableCell className="pr-0 pl-3">
-                        {expanded === e.id
-                          ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                          : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
-                      </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
-                        <span className="font-medium" title={fmtDt(e.iniciado_em)}>
-                          {tempoRelativo(e.iniciado_em)}
-                        </span>
-                        <br />
-                        <span className="text-muted-foreground text-[10px]">
-                          {new Date(e.iniciado_em).toLocaleDateString("pt-BR")}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-xs font-medium">{tipoLabel(e.tipo_processo)}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{e.fonte}</TableCell>
-                      <TableCell className="text-right text-xs">{e.quantidade_solicitada}</TableCell>
-                      <TableCell className="text-right text-xs">{e.quantidade_processada}</TableCell>
-                      <TableCell className="text-right text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                        {e.quantidade_sucesso}
-                      </TableCell>
-                      <TableCell className="text-right text-xs text-destructive font-medium">
-                        {e.quantidade_erro > 0 ? e.quantidade_erro : "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {duracao(e.iniciado_em, e.finalizado_em)}
-                      </TableCell>
-                      <TableCell>{statusBadge(e.status)}</TableCell>
-                    </TableRow>
+                      <X className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                  {loadingItems === e.id ? (
+                    <p className="text-xs text-muted-foreground">Carregando itens…</p>
+                  ) : (
+                    <ItensDaExecucao itens={itemsCache[e.id] ?? []} />
+                  )}
+                </div>
+              ) : null
+            }
+          />
 
-                    {expanded === e.id && (
-                      <TableRow className="bg-muted/20 hover:bg-muted/20">
-                        <TableCell colSpan={10} className="py-3 px-6">
-                          {loadingItems === e.id ? (
-                            <p className="text-xs text-muted-foreground">Carregando itens…</p>
-                          ) : (itemsCache[e.id] ?? []).length === 0 ? (
-                            <p className="text-xs text-muted-foreground italic">
-                              Nenhum item detalhado persistido para esta execução.
-                            </p>
-                          ) : (
-                            <Table>
-                              <TableHeader>
-                                <TableRow>
-                                  <TableHead className="text-xs">Tipo</TableHead>
-                                  <TableHead className="text-xs">Nome</TableHead>
-                                  <TableHead className="text-xs">Status</TableHead>
-                                  <TableHead className="text-xs">Mensagem</TableHead>
-                                  <TableHead className="text-xs">Processado em</TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {(itemsCache[e.id] ?? []).map((item) => (
-                                  <TableRow key={item.id}>
-                                    <TableCell className="text-xs text-muted-foreground">{item.tipo_entidade}</TableCell>
-                                    <TableCell className="text-xs font-medium max-w-[200px] truncate">{item.nome_referencia}</TableCell>
-                                    <TableCell>{itemStatusBadge(item.status)}</TableCell>
-                                    <TableCell className="text-xs text-muted-foreground max-w-[280px] truncate">
-                                      {item.mensagem ?? "—"}
-                                    </TableCell>
-                                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                                      {fmtDt(item.processado_em)}
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </Fragment>
-                ))}
-              </TableBody>
-            </Table>
-          )}
         </CardContent>
       </Card>
     </div>
+  );
+};
+
+const COLUNAS_DOS_ITENS: ColunaGrade<ExecucaoItem>[] = [
+  { id: "tipo", rotulo: "Tipo", ordenavel: true, className: "text-xs text-muted-foreground", celula: (i) => i.tipo_entidade },
+  { id: "nome", rotulo: "Nome", ordenavel: true, className: "text-xs font-medium max-w-[200px] truncate", celula: (i) => i.nome_referencia },
+  { id: "status", rotulo: "Status", ordenavel: true, celula: (i) => itemStatusBadge(i.status) },
+  { id: "mensagem", rotulo: "Mensagem", ordenavel: true, className: "text-xs text-muted-foreground max-w-[280px] truncate", celula: (i) => i.mensagem ?? "—" },
+  { id: "processado", rotulo: "Processado em", ordenavel: true, className: "text-xs text-muted-foreground whitespace-nowrap", celula: (i) => fmtDt(i.processado_em) },
+];
+
+/** Itens de uma execução, na grade padrão do Admin. */
+const ItensDaExecucao = ({ itens }: { itens: ExecucaoItem[] }) => {
+  const valor = useCallback((i: ExecucaoItem, coluna: string) => {
+    switch (coluna) {
+      case "tipo": return i.tipo_entidade;
+      case "nome": return i.nome_referencia;
+      case "status": return i.status;
+      case "mensagem": return i.mensagem;
+      case "processado": return i.processado_em;
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({ chave: "jobs-itens", linhas: itens, valor });
+  return (
+    <GradeAdmin
+      colunas={COLUNAS_DOS_ITENS}
+      linhas={visiveis}
+      total={total}
+      controle={controle}
+      idDaLinha={(i) => i.id}
+      nome={{ singular: "item", plural: "itens" }}
+      vazio={<p className="text-xs text-muted-foreground italic">Nenhum item detalhado persistido para esta execução.</p>}
+    />
   );
 };
 
@@ -301,9 +368,55 @@ const LogsSection = () => {
         .select("id, user_id, acao, xp_ganho, clube_id, created_at")
         .order("created_at", { ascending: false })
         .limit(100);
-      return data ?? [];
+      return (data ?? []) as LogXp[];
     },
   });
+
+  const valorXp = useCallback((l: LogXp, coluna: string) => {
+    switch (coluna) {
+      case "data": return l.created_at;
+      case "acao": return l.acao;
+      case "xp": return l.xp_ganho;
+      case "usuario": return l.user_id;
+      default: return null;
+    }
+  }, []);
+  const gradeXp = useGradeLocal({
+    chave: "jobs-logs-xp",
+    linhas: xpLogs,
+    valor: valorXp,
+    ordemPadrao: { coluna: "data", direcao: "desc" },
+  });
+  const colunasXp: ColunaGrade<LogXp>[] = [
+    {
+      id: "data",
+      rotulo: "Data",
+      ordenavel: true,
+      className: "text-xs whitespace-nowrap text-muted-foreground",
+      celula: (l) => (
+        <>
+          {tempoRelativo(l.created_at)}
+          <br />
+          <span className="text-[10px]">{new Date(l.created_at).toLocaleDateString("pt-BR")}</span>
+        </>
+      ),
+    },
+    { id: "acao", rotulo: "Ação", ordenavel: true, className: "text-xs font-medium", celula: (l) => l.acao },
+    {
+      id: "xp",
+      rotulo: "XP",
+      ordenavel: true,
+      className: "text-right text-xs font-medium text-emerald-600 dark:text-emerald-400",
+      celula: (l) => `+${l.xp_ganho}`,
+    },
+    {
+      id: "usuario",
+      rotulo: "User ID",
+      ordenavel: true,
+      className: "text-[10px] text-muted-foreground font-mono",
+      celula: (l) => l.user_id,
+    },
+  ];
 
   return (
     <Tabs defaultValue="xp">
@@ -330,37 +443,17 @@ const LogsSection = () => {
               <RefreshCcw className={`w-4 h-4 ${loadingXp ? "animate-spin" : ""}`} />
             </Button>
           </CardHeader>
-          <CardContent className="overflow-x-auto p-0">
-            {xpLogs.length === 0 ? (
-              <p className="text-sm text-muted-foreground p-6">Nenhum log de XP registrado.</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Ação</TableHead>
-                    <TableHead className="text-right">XP</TableHead>
-                    <TableHead>User ID</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(xpLogs as any[]).map((l) => (
-                    <TableRow key={l.id}>
-                      <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
-                        {tempoRelativo(l.created_at)}
-                        <br />
-                        <span className="text-[10px]">{new Date(l.created_at).toLocaleDateString("pt-BR")}</span>
-                      </TableCell>
-                      <TableCell className="text-xs font-medium">{l.acao}</TableCell>
-                      <TableCell className="text-right text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                        +{l.xp_ganho}
-                      </TableCell>
-                      <TableCell className="text-[10px] text-muted-foreground font-mono">{l.user_id}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
+          <CardContent>
+            <GradeAdmin
+              colunas={colunasXp}
+              linhas={gradeXp.visiveis}
+              total={gradeXp.total}
+              controle={gradeXp.controle}
+              idDaLinha={(l) => l.id}
+              nome={{ singular: "registro de XP", plural: "registros de XP" }}
+              carregando={loadingXp}
+              vazio={<p className="text-sm text-muted-foreground py-2">Nenhum log de XP registrado.</p>}
+            />
           </CardContent>
         </Card>
       </TabsContent>

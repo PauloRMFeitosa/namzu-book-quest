@@ -1,26 +1,72 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Plus, Trash2, Pencil, User } from "lucide-react";
 import { AdminConfirmDialog } from "../components/AdminConfirmDialog";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminSearchBar } from "../components/AdminSearchBar";
-import { AdminSortableHead } from "../components/AdminSortableHead";
-import { AdminPageSizeSelect, PageSize } from "../components/AdminPageSizeSelect";
 import { AdminModal } from "../components/AdminModal";
-import { useSortable } from "../hooks/useSortable";
+import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "../components/GradeAdmin";
+import { useGradeServidor, type PedidoDaGrade } from "../hooks/useGradeServidor";
+import { termoParaIlike } from "@/lib/gradeAdmin";
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const buildOrdenacao = (nome: string) => {
   const parts = nome.trim().split(/\s+/);
   return parts.length > 1 ? `${parts[parts.length - 1]}, ${parts.slice(0, -1).join(" ")}` : nome.trim();
 };
+
+interface AutorDaGrade {
+  id: string;
+  nome_completo: string;
+  nome_ordenacao: string | null;
+  nacionalidade: string | null;
+  data_nascimento: string | null;
+  data_falecimento: string | null;
+  foto_url: string | null;
+  descricao: string | null;
+  status_conciliacao: string | null;
+  qtd_obras: number;
+}
+
+/** Coluna da grade → campo da view admin_autores usado na ordenação. */
+const CAMPO_DA_ORDEM: Record<string, string> = {
+  nome: "nome_ordenacao",
+  nacionalidade: "nacionalidade",
+  vida: "data_nascimento",
+  obras: "qtd_obras",
+  situacao: "status_conciliacao",
+};
+
+const SITUACAO: Record<string, { rotulo: string; variante: "default" | "secondary" | "outline" | "destructive" }> = {
+  conciliado: { rotulo: "Conciliado", variante: "default" },
+  pendente: { rotulo: "Pendente", variante: "secondary" },
+  revisao_manual: { rotulo: "Revisão manual", variante: "outline" },
+  nao_encontrado: { rotulo: "Não encontrado", variante: "outline" },
+};
+
+const ano = (data: string | null) => (data ? data.slice(0, 4) : null);
+
+async function buscarAutores({ de, ate, ordem, busca }: PedidoDaGrade) {
+  let consulta = (supabase as any)
+    .from("admin_autores")
+    .select("id, nome_completo, nome_ordenacao, nacionalidade, data_nascimento, data_falecimento, foto_url, descricao, status_conciliacao, qtd_obras", { count: "exact" });
+  const termo = termoParaIlike(busca);
+  if (termo) consulta = consulta.or(`nome_completo.ilike.*${termo}*,nacionalidade.ilike.*${termo}*`);
+  const campo = ordem ? CAMPO_DA_ORDEM[ordem.coluna] : null;
+  consulta = campo
+    ? consulta.order(campo, { ascending: ordem!.direcao === "asc", nullsFirst: false }).order("id")
+    : consulta.order("nome_ordenacao").order("id");
+  const { data, error, count } = await consulta.range(de, ate);
+  if (error) throw error;
+  return { linhas: (data ?? []) as AutorDaGrade[], total: count ?? 0 };
+}
 
 const empty = {
   nome_completo: "",
@@ -32,38 +78,23 @@ const empty = {
 };
 
 export const AutoresTab = () => {
-  const [rows, setRows] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState<"create" | "edit" | null>(null);
   const [form, setForm] = useState(empty);
-  const [editing, setEditing] = useState<any | null>(null);
+  const [editing, setEditing] = useState<AutorDaGrade | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const load = async () => {
-    const { data } = await (supabase as any)
-      .from("autores")
-      .select("id, nome_completo, nome_ordenacao, nacionalidade, data_nascimento, data_falecimento, foto_url, descricao")
-      .order("nome_ordenacao")
-      .limit(500);
-    setRows(data ?? []);
-  };
-  useEffect(() => { load(); }, []);
-
-  const filtered = rows.filter((r) =>
-    r.nome_completo?.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const [pageSize, setPageSize] = useState<PageSize>(100);
-  const { sorted, sort, toggle } = useSortable(filtered, (row, col) => {
-    if (col === "nome_completo") return row.nome_completo ?? "";
-    if (col === "nome_ordenacao") return row.nome_ordenacao ?? "";
-    if (col === "nacionalidade") return row.nacionalidade ?? "";
-    return "";
+  const buscar = useCallback(buscarAutores, []);
+  const grade = useGradeServidor<AutorDaGrade>({
+    chave: "autores",
+    busca: search,
+    ordemPadrao: { coluna: "nome", direcao: "asc" },
+    buscar,
   });
-  const paged = sorted.slice(0, pageSize);
+  const load = grade.recarregar;
 
   // ── Modal openers ─────────────────────────────────────────
   const openCreate = () => {
@@ -72,7 +103,7 @@ export const AutoresTab = () => {
     setModalOpen("create");
   };
 
-  const startEdit = (r: any) => {
+  const startEdit = (r: AutorDaGrade) => {
     setEditing(r);
     setForm({
       nome_completo: r.nome_completo ?? "",
@@ -186,11 +217,76 @@ export const AutoresTab = () => {
     </div>
   );
 
+  // ── Grade ──────────────────────────────────────────────────
+  const colunas: ColunaGrade<AutorDaGrade>[] = [
+    {
+      id: "foto",
+      rotulo: <span className="sr-only">Foto</span>,
+      className: "w-12",
+      celula: (r) => <ImagemDaGrade url={r.foto_url} tipo="foto" alt={r.nome_completo} />,
+    },
+    {
+      id: "nome",
+      rotulo: "Nome",
+      ordenavel: true,
+      celula: (r) => <span className="font-medium">{r.nome_completo}</span>,
+    },
+    {
+      id: "nacionalidade",
+      rotulo: "Nacionalidade",
+      ordenavel: true,
+      className: "hidden md:table-cell text-sm text-muted-foreground",
+      celula: (r) => r.nacionalidade ?? "—",
+    },
+    {
+      id: "vida",
+      rotulo: "Vida",
+      ordenavel: true,
+      className: "hidden lg:table-cell text-sm text-muted-foreground tabular-nums",
+      celula: (r) =>
+        ano(r.data_nascimento) || ano(r.data_falecimento)
+          ? `${ano(r.data_nascimento) ?? "?"}${r.data_falecimento ? `–${ano(r.data_falecimento)}` : ""}`
+          : "—",
+    },
+    {
+      id: "obras",
+      rotulo: "Obras",
+      ordenavel: true,
+      className: "text-right tabular-nums",
+      celula: (r) => r.qtd_obras,
+    },
+    {
+      id: "situacao",
+      rotulo: "Conciliação",
+      ordenavel: true,
+      className: "hidden sm:table-cell",
+      celula: (r) => {
+        const s = SITUACAO[r.status_conciliacao ?? ""];
+        return s ? <Badge variant={s.variante} className="font-normal">{s.rotulo}</Badge> : "—";
+      },
+    },
+    {
+      id: "acoes",
+      rotulo: "Ações",
+      className: "text-right",
+      celula: (r) => (
+        <div className="flex justify-end gap-1">
+          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar" aria-label={`Editar ${r.nome_completo}`}>
+            <Pencil className="w-4 h-4" />
+          </Button>
+          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir" aria-label={`Excluir ${r.nome_completo}`}>
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   // ── Render ─────────────────────────────────────────────────
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <AdminSearchBar value={search} onChange={setSearch} placeholder="Buscar por nome..." />
+        <AdminSearchBar value={search} onChange={setSearch} placeholder="Buscar por nome ou nacionalidade..." />
         <Button size="sm" className="shrink-0" onClick={openCreate}>
           <Plus className="w-4 h-4" />Novo autor
         </Button>
@@ -199,56 +295,32 @@ export const AutoresTab = () => {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            Autores <span className="text-muted-foreground font-normal text-sm">({filtered.length})</span>
+            Autores{" "}
+            {!grade.carregando && (
+              <span className="text-muted-foreground font-normal text-sm">({grade.total.toLocaleString("pt-BR")})</span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {filtered.length === 0 ? (
-            <AdminEmptyState icon={User} title="Nenhum autor encontrado" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há autores cadastrados."} actionLabel="Novo autor" onAction={openCreate} />
-          ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <AdminSortableHead col="nome_completo" label="Nome" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="nacionalidade" label="Nacionalidade" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="nome_ordenacao" label="Ordenação" sort={sort} onToggle={toggle} />
-                    <TableHead>Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paged.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {r.foto_url ? (
-                            <img src={r.foto_url} alt={r.nome_completo} className="h-6 w-6 rounded-full object-cover shrink-0" />
-                          ) : (
-                            <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center shrink-0">
-                              <User className="h-3 w-3 text-muted-foreground" />
-                            </div>
-                          )}
-                          <span className="font-medium">{r.nome_completo}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{r.nacionalidade ?? "—"}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{r.nome_ordenacao}</TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar"><Pencil className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex items-center gap-4 pt-3 border-t mt-1 text-xs text-muted-foreground">
-                <span>{paged.length < filtered.length ? `Exibindo ${paged.length} de ${filtered.length}` : `${filtered.length} autor${filtered.length !== 1 ? "es" : ""}`}</span>
-                <AdminPageSizeSelect value={pageSize} onChange={setPageSize} />
-              </div>
-            </>
-          )}
+          {grade.erro && <p className="mb-3 text-sm text-destructive">Não foi possível carregar os autores: {grade.erro}</p>}
+          <GradeAdmin
+            colunas={colunas}
+            linhas={grade.linhas}
+            total={grade.total}
+            controle={grade.controle}
+            carregando={grade.carregando}
+            idDaLinha={(r) => r.id}
+            nome={{ singular: "autor", plural: "autores" }}
+            vazio={
+              <AdminEmptyState
+                icon={User}
+                title="Nenhum autor encontrado"
+                description={search ? `Nenhum resultado para "${search}".` : "Ainda não há autores cadastrados."}
+                actionLabel="Novo autor"
+                onAction={openCreate}
+              />
+            }
+          />
         </CardContent>
       </Card>
 

@@ -7,17 +7,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Trash2, Pencil, BookOpen, X, Users, Tag, Globe, BookCopy } from "lucide-react";
 import { AdminConfirmDialog } from "../components/AdminConfirmDialog";
 import { AdminEmptyState } from "../components/AdminEmptyState";
 import { AdminSearchBar } from "../components/AdminSearchBar";
-import { AdminSortableHead } from "../components/AdminSortableHead";
-import { AdminPageSizeSelect, PageSize } from "../components/AdminPageSizeSelect";
 import { AdminModal } from "../components/AdminModal";
-import { useSortable } from "../hooks/useSortable";
+import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "../components/GradeAdmin";
+import { useGradeServidor, type PedidoDaGrade } from "../hooks/useGradeServidor";
+import { termoParaIlike } from "@/lib/gradeAdmin";
 import { EnriquecerObraWikidataDialog } from "./livros/EnriquecerObraWikidataDialog";
 import { EdicoesObraSection } from "./livros/EdicoesObraSection";
 
@@ -39,11 +38,47 @@ const empty = {
 type AbaEdicao = "dados" | "relacoes" | "edicoes";
 
 type Autor = { id: string; nome_completo: string };
+
+interface ObraDaGrade {
+  id: string;
+  titulo_original: string;
+  ano_primeira_publicacao: number | null;
+  idioma_original: string | null;
+  capa_padrao_url: string | null;
+  autor_principal: string | null;
+  qtd_edicoes: number;
+  created_at: string | null;
+}
+
+/** Coluna da grade → campo da view admin_obras usado na ordenação. */
+const CAMPO_DA_ORDEM: Record<string, string> = {
+  titulo: "titulo_ordenacao",
+  autor: "autor_ordenacao",
+  ano: "ano_primeira_publicacao",
+  idioma: "idioma_original",
+  edicoes: "qtd_edicoes",
+  cadastro: "created_at",
+};
+
+async function buscarObras({ de, ate, ordem, busca }: PedidoDaGrade) {
+  let consulta = (supabase as any)
+    .from("admin_obras")
+    .select("id, titulo_original, ano_primeira_publicacao, idioma_original, capa_padrao_url, autor_principal, qtd_edicoes, created_at", { count: "exact" });
+  const termo = termoParaIlike(busca);
+  if (termo) consulta = consulta.or(`titulo_original.ilike.*${termo}*,autor_principal.ilike.*${termo}*`);
+  const campo = ordem ? CAMPO_DA_ORDEM[ordem.coluna] : null;
+  consulta = campo
+    ? consulta.order(campo, { ascending: ordem!.direcao === "asc", nullsFirst: false }).order("id")
+    : consulta.order("created_at", { ascending: false }).order("id");
+  const { data, error, count } = await consulta.range(de, ate);
+  if (error) throw error;
+  return { linhas: (data ?? []) as ObraDaGrade[], total: count ?? 0 };
+}
+
+const dataCurta = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : "—");
 type Genero = { id: string; nome: string };
 
 export const LivrosTab = () => {
-  const [rows, setRows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [wikidataTarget, setWikidataTarget] = useState<{ id: string; titulo_original: string } | null>(null);
@@ -66,15 +101,14 @@ export const LivrosTab = () => {
   const [generoSearch, setGeneroSearch] = useState("");
 
   // ── Loaders ─────────────────────────────────────────────
-  const load = async () => {
-    const { data } = await (supabase as any)
-      .from("obras")
-      .select("id, titulo_original, ano_primeira_publicacao, idioma_original, capa_padrao_url, obra_autores(ordem, autores(id, nome_completo)), edicoes(count)")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    setRows(data ?? []);
-    setLoading(false);
-  };
+  const buscar = useCallback(buscarObras, []);
+  const grade = useGradeServidor<ObraDaGrade>({
+    chave: "livros",
+    busca: search,
+    ordemPadrao: { coluna: "cadastro", direcao: "desc" },
+    buscar,
+  });
+  const load = grade.recarregar;
 
   const loadLists = useCallback(async () => {
     const [{ data: aut }, { data: gen }] = await Promise.all([
@@ -85,31 +119,9 @@ export const LivrosTab = () => {
     setGenerosList(gen ?? []);
   }, []);
 
-  useEffect(() => { load(); loadLists(); }, [loadLists]);
+  useEffect(() => { loadLists(); }, [loadLists]);
 
   // ── Helpers ──────────────────────────────────────────────
-  const primaryAutor = (row: any) =>
-    [...(row.obra_autores ?? [])]
-      .sort((a: any, b: any) => (a.ordem ?? 1) - (b.ordem ?? 1))[0]
-      ?.autores?.nome_completo ?? "—";
-
-  const qtdEdicoes = (row: any) => row.edicoes?.[0]?.count ?? 0;
-
-  const filtered = rows.filter((r) =>
-    r.titulo_original?.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const [pageSize, setPageSize] = useState<PageSize>(100);
-  const { sorted, sort, toggle } = useSortable(filtered, (row, col) => {
-    if (col === "titulo") return row.titulo_original ?? "";
-    if (col === "autor") return primaryAutor(row);
-    if (col === "ano") return row.ano_primeira_publicacao ?? 0;
-    if (col === "idioma") return row.idioma_original ?? "";
-    if (col === "edicoes") return qtdEdicoes(row);
-    return "";
-  });
-  const paged = sorted.slice(0, pageSize);
-
   const toggleAutor = (id: string) =>
     setAutorIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -127,7 +139,7 @@ export const LivrosTab = () => {
     setModalOpen("create");
   };
 
-  const startEdit = async (r: any, aba: AbaEdicao = "dados") => {
+  const startEdit = async (r: ObraDaGrade, aba: AbaEdicao = "dados") => {
     setEditing(r);
     setForm({
       ...empty,
@@ -404,11 +416,91 @@ export const LivrosTab = () => {
     </div>
   );
 
+  // ── Grade ────────────────────────────────────────────────
+  const edicoesTexto = (n: number) => `${n} ${n === 1 ? "edição" : "edições"}`;
+  const colunas: ColunaGrade<ObraDaGrade>[] = [
+    {
+      id: "capa",
+      rotulo: <span className="sr-only">Capa</span>,
+      className: "w-12",
+      celula: (r) => <ImagemDaGrade url={r.capa_padrao_url} tipo="capa" alt={`Capa de ${r.titulo_original}`} />,
+    },
+    {
+      id: "titulo",
+      rotulo: "Título",
+      ordenavel: true,
+      className: "font-medium",
+      celula: (r) => (
+        <>
+          <button type="button" className="text-left hover:underline" onClick={() => startEdit(r)}>
+            {r.titulo_original}
+          </button>
+          <p className="md:hidden text-xs font-normal text-muted-foreground">
+            {r.autor_principal ?? "—"}
+            <span className="sm:hidden"> · {edicoesTexto(r.qtd_edicoes)}</span>
+          </p>
+        </>
+      ),
+    },
+    {
+      id: "autor",
+      rotulo: "Autor principal",
+      ordenavel: true,
+      className: "hidden md:table-cell text-sm text-muted-foreground",
+      celula: (r) => r.autor_principal ?? "—",
+    },
+    {
+      id: "ano",
+      rotulo: "Ano",
+      ordenavel: true,
+      className: "hidden lg:table-cell text-muted-foreground tabular-nums",
+      celula: (r) => r.ano_primeira_publicacao ?? "—",
+    },
+    {
+      id: "idioma",
+      rotulo: "Idioma",
+      ordenavel: true,
+      className: "hidden lg:table-cell text-xs text-muted-foreground",
+      celula: (r) => r.idioma_original ?? "—",
+    },
+    {
+      id: "edicoes",
+      rotulo: "Edições",
+      ordenavel: true,
+      className: "hidden sm:table-cell",
+      celula: (r) => (
+        <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => startEdit(r, "edicoes")} aria-label={edicoesTexto(r.qtd_edicoes)}>
+          <BookCopy className="w-3.5 h-3.5" />{r.qtd_edicoes}
+        </Button>
+      ),
+    },
+    {
+      id: "cadastro",
+      rotulo: "Cadastro",
+      ordenavel: true,
+      className: "hidden xl:table-cell text-xs text-muted-foreground tabular-nums",
+      celula: (r) => dataCurta(r.created_at),
+    },
+    {
+      id: "acoes",
+      rotulo: "Ações",
+      className: "text-right",
+      celula: (r) => (
+        <div className="flex justify-end gap-1">
+          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar livro" aria-label={`Editar ${r.titulo_original}`}><Pencil className="w-4 h-4" /></Button>
+          <Button size="sm" variant="ghost" className="sm:hidden" onClick={() => startEdit(r, "edicoes")} title="Edições" aria-label={`Edições de ${r.titulo_original}`}><BookCopy className="w-4 h-4" /></Button>
+          <Button size="sm" variant="ghost" onClick={() => setWikidataTarget({ id: r.id, titulo_original: r.titulo_original })} title="Enriquecer via Wikidata" aria-label={`Enriquecer ${r.titulo_original} via Wikidata`}><Globe className="w-4 h-4" /></Button>
+          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir" aria-label={`Excluir ${r.titulo_original}`}><Trash2 className="w-4 h-4" /></Button>
+        </div>
+      ),
+    },
+  ];
+
   // ── Render ────────────────────────────────────────────────
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <AdminSearchBar value={search} onChange={setSearch} placeholder="Buscar por título..." />
+        <AdminSearchBar value={search} onChange={setSearch} placeholder="Buscar por título ou autor..." />
         <Button size="sm" className="shrink-0" onClick={openCreate}>
           <Plus className="w-4 h-4" />Novo livro
         </Button>
@@ -417,65 +509,32 @@ export const LivrosTab = () => {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            Livros {!loading && <span className="text-muted-foreground font-normal text-sm">({filtered.length})</span>}
+            Livros{" "}
+            {!grade.carregando && (
+              <span className="text-muted-foreground font-normal text-sm">({grade.total.toLocaleString("pt-BR")})</span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <p className="text-sm text-muted-foreground">Carregando…</p>
-          ) : filtered.length === 0 ? (
-            <AdminEmptyState icon={BookOpen} title="Nenhum livro encontrado" description={search ? `Nenhum resultado para "${search}".` : "Ainda não há livros cadastrados."} actionLabel="Novo livro" onAction={openCreate} />
-          ) : (
-            <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <AdminSortableHead col="titulo" label="Título" sort={sort} onToggle={toggle} />
-                    <AdminSortableHead col="autor" label="Autor principal" sort={sort} onToggle={toggle} className="hidden md:table-cell" />
-                    <AdminSortableHead col="ano" label="Ano" sort={sort} onToggle={toggle} className="hidden lg:table-cell" />
-                    <AdminSortableHead col="idioma" label="Idioma" sort={sort} onToggle={toggle} className="hidden lg:table-cell" />
-                    <AdminSortableHead col="edicoes" label="Edições" sort={sort} onToggle={toggle} className="hidden sm:table-cell" />
-                    <TableHead className="text-right">Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paged.map((r) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-medium">
-                        <button type="button" className="text-left hover:underline" onClick={() => startEdit(r)}>
-                          {r.titulo_original}
-                        </button>
-                        <p className="md:hidden text-xs font-normal text-muted-foreground">
-                          {primaryAutor(r)}
-                          <span className="sm:hidden"> · {qtdEdicoes(r)} {qtdEdicoes(r) === 1 ? "edição" : "edições"}</span>
-                        </p>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell text-muted-foreground text-sm">{primaryAutor(r)}</TableCell>
-                      <TableCell className="hidden lg:table-cell text-muted-foreground">{r.ano_primeira_publicacao ?? "—"}</TableCell>
-                      <TableCell className="hidden lg:table-cell text-muted-foreground text-xs">{r.idioma_original ?? "—"}</TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => startEdit(r, "edicoes")}>
-                          <BookCopy className="w-3.5 h-3.5" />{qtdEdicoes(r)}
-                        </Button>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar livro"><Pencil className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="ghost" className="sm:hidden" onClick={() => startEdit(r, "edicoes")} title="Edições"><BookCopy className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="ghost" onClick={() => setWikidataTarget({ id: r.id, titulo_original: r.titulo_original })} title="Enriquecer via Wikidata"><Globe className="w-4 h-4" /></Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir"><Trash2 className="w-4 h-4" /></Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex items-center gap-4 pt-3 border-t mt-1 text-xs text-muted-foreground">
-                <span>{paged.length < filtered.length ? `Exibindo ${paged.length} de ${filtered.length}` : `${filtered.length} livro${filtered.length !== 1 ? "s" : ""}`}</span>
-                <AdminPageSizeSelect value={pageSize} onChange={setPageSize} />
-              </div>
-            </>
-          )}
+          {grade.erro && <p className="mb-3 text-sm text-destructive">Não foi possível carregar os livros: {grade.erro}</p>}
+          <GradeAdmin
+            colunas={colunas}
+            linhas={grade.linhas}
+            total={grade.total}
+            controle={grade.controle}
+            carregando={grade.carregando}
+            idDaLinha={(r) => r.id}
+            nome={{ singular: "livro", plural: "livros" }}
+            vazio={
+              <AdminEmptyState
+                icon={BookOpen}
+                title="Nenhum livro encontrado"
+                description={search ? `Nenhum resultado para "${search}".` : "Ainda não há livros cadastrados."}
+                actionLabel="Novo livro"
+                onAction={openCreate}
+              />
+            }
+          />
         </CardContent>
       </Card>
 

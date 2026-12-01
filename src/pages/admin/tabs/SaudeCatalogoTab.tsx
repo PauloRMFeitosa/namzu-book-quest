@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
   AlertTriangle, BookOpen, Image as ImageIcon, Languages, Tag, FileText,
   Hash, Database, ShieldCheck, Gauge,
 } from "lucide-react";
+import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 
 type Obra = {
   id: string;
@@ -35,6 +36,8 @@ const calcScore = (o: Obra): number => {
   if ((o.obra_generos?.length ?? 0) > 0) s += PESOS.generos;
   return s;
 };
+
+type ObraComNota = Obra & { _score: number };
 
 const hasPaginas = (o: Obra) => (o.edicoes ?? []).some((e) => !!e.num_paginas && e.num_paginas > 0);
 
@@ -104,9 +107,8 @@ export const SaudeCatalogoTab = () => {
     const comAno = obras.filter((o) => !!o.ano_primeira_publicacao).length;
     const comPaginas = obras.filter(hasPaginas).length;
 
-    const scored = obras.map((o) => ({ ...o, _score: calcScore(o) }));
+    const scored: ObraComNota[] = obras.map((o) => ({ ...o, _score: calcScore(o) }));
     const avg = total ? Math.round(scored.reduce((a, b) => a + b._score, 0) / total) : 0;
-    const piores = [...scored].sort((a, b) => a._score - b._score).slice(0, 20);
 
     const checados = obras.filter((o) => !!o.metadata_checked_at).length;
 
@@ -130,7 +132,7 @@ export const SaudeCatalogoTab = () => {
       comIdioma, semIdioma: total - comIdioma,
       comAno, semAno: total - comAno,
       comPaginas, semPaginas: total - comPaginas,
-      avg, piores, checados, naoChecados: total - checados,
+      avg, scored, checados, naoChecados: total - checados,
       origGoogle, origOpen, origManual,
       excelente, bom, regular, ruim,
     };
@@ -149,6 +151,77 @@ export const SaudeCatalogoTab = () => {
   );
 
   const pct = (v: number) => (stats.total ? Math.round((v / stats.total) * 100) : 0);
+
+  // Grade de obras pela nota calculada, da pior para a melhor por padrão.
+  const valor = useCallback((o: ObraComNota, coluna: string) => {
+    switch (coluna) {
+      case "titulo": return o.titulo_original;
+      case "nota": return o._score;
+      case "genero": return (o.obra_generos?.length ?? 0) > 0;
+      case "sinopse": return !!o.sinopse_padrao?.trim();
+      case "capa": return !!o.capa_padrao_url?.trim();
+      case "paginas": return hasPaginas(o);
+      case "origem": return o.metadata_source ?? "manual";
+      default: return null;
+    }
+  }, []);
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "saude-catalogo",
+    linhas: stats.scored,
+    valor,
+    ordemPadrao: { coluna: "nota", direcao: "asc" },
+  });
+  const colunas: ColunaGrade<ObraComNota>[] = [
+    {
+      id: "imagem",
+      rotulo: "",
+      className: "w-12",
+      celula: (o) => <ImagemDaGrade url={o.capa_padrao_url} tipo="capa" alt={o.titulo_original} />,
+    },
+    {
+      id: "titulo",
+      rotulo: "Título",
+      ordenavel: true,
+      className: "font-medium max-w-[260px] truncate",
+      celula: (o) => o.titulo_original,
+    },
+    { id: "nota", rotulo: "Score", ordenavel: true, celula: (o) => scoreBadge(o._score) },
+    {
+      id: "genero",
+      rotulo: "Gênero",
+      ordenavel: true,
+      className: "hidden sm:table-cell",
+      celula: (o) => yesNo((o.obra_generos?.length ?? 0) > 0),
+    },
+    {
+      id: "sinopse",
+      rotulo: "Sinopse",
+      ordenavel: true,
+      className: "hidden sm:table-cell",
+      celula: (o) => yesNo(!!o.sinopse_padrao?.trim()),
+    },
+    {
+      id: "capa",
+      rotulo: "Capa",
+      ordenavel: true,
+      className: "hidden md:table-cell",
+      celula: (o) => yesNo(!!o.capa_padrao_url?.trim()),
+    },
+    {
+      id: "paginas",
+      rotulo: "Páginas",
+      ordenavel: true,
+      className: "hidden md:table-cell",
+      celula: (o) => yesNo(hasPaginas(o)),
+    },
+    {
+      id: "origem",
+      rotulo: "Origem",
+      ordenavel: true,
+      className: "hidden lg:table-cell text-xs text-muted-foreground",
+      celula: (o) => o.metadata_source ?? "manual",
+    },
+  ];
 
   if (loading) return <p className="text-sm text-muted-foreground mt-4">Carregando catálogo…</p>;
 
@@ -277,37 +350,18 @@ export const SaudeCatalogoTab = () => {
       {/* Detalhamento - piores scores */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Livros com menor qualidade de metadados</CardTitle>
+          <CardTitle className="text-base">Livros por qualidade de metadados</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Título</TableHead>
-                <TableHead>Score</TableHead>
-                <TableHead className="hidden sm:table-cell">Gênero</TableHead>
-                <TableHead className="hidden sm:table-cell">Sinopse</TableHead>
-                <TableHead className="hidden md:table-cell">Capa</TableHead>
-                <TableHead className="hidden md:table-cell">Páginas</TableHead>
-                <TableHead className="hidden lg:table-cell">Origem</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {stats.piores.map((o: any) => (
-                <TableRow key={o.id}>
-                  <TableCell className="font-medium max-w-[260px] truncate">{o.titulo_original}</TableCell>
-                  <TableCell>{scoreBadge(o._score)}</TableCell>
-                  <TableCell className="hidden sm:table-cell">{yesNo((o.obra_generos?.length ?? 0) > 0)}</TableCell>
-                  <TableCell className="hidden sm:table-cell">{yesNo(!!o.sinopse_padrao?.trim())}</TableCell>
-                  <TableCell className="hidden md:table-cell">{yesNo(!!o.capa_padrao_url?.trim())}</TableCell>
-                  <TableCell className="hidden md:table-cell">{yesNo(hasPaginas(o))}</TableCell>
-                  <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
-                    {o.metadata_source ?? "manual"}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <CardContent>
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(o) => o.id}
+            nome={{ singular: "obra", plural: "obras" }}
+            vazio={<p className="text-sm text-muted-foreground">Nenhuma obra no catálogo.</p>}
+          />
         </CardContent>
       </Card>
     </div>
