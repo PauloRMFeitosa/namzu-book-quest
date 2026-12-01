@@ -48,7 +48,12 @@ export const ImportacaoTab = () => {
           toast.info(r.parou_por === "cota do dia já usada" ? "A cota do Google Books de hoje já foi usada. A carga segue na madrugada." : "Nada para processar agora.");
           return;
         }
-        toast.success(`${r.importados} livro${r.importados === 1 ? "" : "s"} entrou no acervo. ${r.ja_existentes} já existia${r.ja_existentes === 1 ? "" : "m"} e ${r.incompletos + r.nao_encontrados} ficou de fora por dados incompletos.`);
+        const fora = r.incompletos + r.nao_encontrados;
+        const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+        toast.success(
+          `${plural(r.importados, "livro entrou", "livros entraram")} no acervo. ` +
+            `${plural(r.ja_existentes, "já existia", "já existiam")} e ${plural(fora, "ficou de fora", "ficaram de fora")} por dados incompletos.`,
+        );
       },
       onError: (e) => toast.error((e as Error).message),
     });
