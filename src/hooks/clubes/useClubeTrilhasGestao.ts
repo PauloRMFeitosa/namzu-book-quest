@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { queryKeys } from "@/constants/queryKeys";
 import { registrarEvento } from "@/services/analytics";
 import type { MetaRascunho } from "@/lib/cronograma";
+import { autoresDaObra, type AutorDaObra } from "@/lib/trilha";
 
 export interface TrilhaGestaoItem {
   id: string;
@@ -16,6 +17,8 @@ export interface TrilhaGestaoItem {
     id: string;
     titulo_original: string;
     capa_padrao_url: string | null;
+    ano_primeira_publicacao: number | null;
+    autores: AutorDaObra[];
   } | null;
 }
 
@@ -35,9 +38,14 @@ export const useTrilhasGestao = (clubeId: string | undefined) => {
       const ids = trilhas.map((t) => t.obra_id);
       const { data: obras } = await supabase
         .from("obras")
-        .select("id, titulo_original, capa_padrao_url")
+        .select("id, titulo_original, capa_padrao_url, ano_primeira_publicacao, obra_autores(ordem, autores(id, nome_completo))")
         .in("id", ids);
-      const map = new Map((obras ?? []).map((o: any) => [o.id, o]));
+      const map = new Map(
+        (obras ?? []).map((o: any) => {
+          const { obra_autores, ...obra } = o;
+          return [o.id, { ...obra, autores: autoresDaObra(obra_autores) }];
+        }),
+      );
       return trilhas.map((t: any) => ({ ...t, obra: map.get(t.obra_id) ?? null }));
     },
   });

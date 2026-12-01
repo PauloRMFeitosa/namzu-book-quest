@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { registrarEvento } from "@/services/analytics";
+import { autoresDaObra, type AutorDaObra } from "@/lib/trilha";
 
 export interface TrilhaItem {
   id: string;
@@ -17,6 +18,8 @@ export interface TrilhaItem {
     titulo_original: string;
     capa_padrao_url: string | null;
     sinopse_padrao: string | null;
+    ano_primeira_publicacao: number | null;
+    autores: AutorDaObra[];
   } | null;
   total_paginas: number | null;
   progresso_coletivo: number;
@@ -86,7 +89,9 @@ export const useClubeLeituras = (clubeId: string | undefined) => {
       const [obrasRes, membrosRes, edicoesRes, leiturasRes] = await Promise.all([
         supabase
           .from("obras")
-          .select("id, titulo_original, capa_padrao_url, sinopse_padrao")
+          .select(
+            "id, titulo_original, capa_padrao_url, sinopse_padrao, ano_primeira_publicacao, obra_autores(ordem, autores(id, nome_completo))",
+          )
           .in("id", obraIds),
         supabase
           .from("clube_membros")
@@ -149,7 +154,12 @@ export const useClubeLeituras = (clubeId: string | undefined) => {
         }
       });
 
-      const obraMap = new Map((obrasRes.data ?? []).map((o: any) => [o.id, o]));
+      const obraMap = new Map(
+        (obrasRes.data ?? []).map((o: any) => {
+          const { obra_autores, ...obra } = o;
+          return [o.id, { ...obra, autores: autoresDaObra(obra_autores) }];
+        }),
+      );
 
       // agrupa leituras por obra
       const leiturasPorObra = new Map<string, any[]>();

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { BookOpen, Plus, ArrowUp, ArrowDown, Trash2, Loader2, CalendarRange } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AutoresDaObra } from "@/components/clubes/shared/AutoresDaObra";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -99,6 +100,11 @@ export const TrilhaGestao = ({
                   <p className="text-sm font-medium truncate">
                     {t.obra?.titulo_original ?? "Obra"}
                   </p>
+                  <AutoresDaObra
+                    autores={t.obra?.autores ?? []}
+                    ano={t.obra?.ano_primeira_publicacao}
+                    className="text-[11px] truncate"
+                  />
                   {atual?.id === t.id && (
                     <span className="inline-block px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-medium">
                       Livro do ciclo

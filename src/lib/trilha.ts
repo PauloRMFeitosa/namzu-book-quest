@@ -56,3 +56,32 @@ export function filtrarAcervo<T extends { titulo: string; titulo_ordenacao: stri
     : acervo;
   return [...achados].sort((a, b) => a.titulo_ordenacao.localeCompare(b.titulo_ordenacao, "pt-BR"));
 }
+
+/** Autor como aparece num livro da trilha, com link para a página dele. */
+export interface AutorDaObra {
+  id: string;
+  nome: string;
+}
+
+interface ObraAutorBruto {
+  ordem?: number | null;
+  autores?: { id?: string | null; nome_completo?: string | null } | null;
+}
+
+/**
+ * Organiza os autores vindos de `obra_autores(ordem, autores(id, nome_completo))`:
+ * respeita a ordem do cadastro, descarta vínculos sem autor e não repete o mesmo autor.
+ */
+export function autoresDaObra(vinculos: ObraAutorBruto[] | null | undefined): AutorDaObra[] {
+  const vistos = new Set<string>();
+  return (vinculos ?? [])
+    .slice()
+    .sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99))
+    .flatMap((v) => {
+      const id = v.autores?.id;
+      const nome = v.autores?.nome_completo?.trim();
+      if (!id || !nome || vistos.has(id)) return [];
+      vistos.add(id);
+      return [{ id, nome }];
+    });
+}
