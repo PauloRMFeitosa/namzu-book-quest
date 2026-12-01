@@ -102,6 +102,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 
+- **Configurações no menu do avatar:** o avatar do topo abre um menu com nome e e-mail, Meu perfil, Configurações, Ajuda e sugestões e Sair. As configurações da conta ficam a um toque, separadas do perfil. No painel do organizador, a seção passa a se chamar "Configurações do clube", para não confundir com as da conta.
 - **Blog sem autor e data na tela:** a lista de posts e a página de cada post não mostram mais quem publicou nem a data. As duas informações continuam para o Google nas metas e nos dados estruturados da página (JSON-LD `BlogPosting`, com data de publicação e de atualização). Post sem imagem de capa passa a usar a imagem padrão na prévia, em vez de apontar para a página inicial do blog.
 - **Novo slogan: "Leia. Compartilhe. Evolua."** No topo do app, na imagem de compartilhamento de Minhas leituras, na descrição do site e do app instalado e na prévia de links. A imagem da prévia (WhatsApp e redes) foi refeita com o logo atual e passou a ficar no próprio site (`public/og-namzu.jpg`); a página pública do clube sem capa usa a mesma. O blog, que apontava para uma imagem padrão inexistente, ganhou `og-default.jpg`.
 - A função da prévia do clube no WhatsApp passa a rodar na borda do Vercel e a servir a cópia guardada enquanto busca uma nova. A primeira resposta levava mais de 2 segundos e o WhatsApp mostrava só o endereço, sem nome nem imagem.
