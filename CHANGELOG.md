@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Autor sumido para quem não é admin:** o vínculo entre obra e autor (`obra_autores`) não tinha política de leitura, então só admins viam o autor na página da obra, na trilha do clube e no acervo da Busca. Migração `ler_obra_autores`.
+
 ### Adicionado
 
 - **Grades padronizadas no Admin:** todas as tabelas e listas de registros (painel, métricas, livros, autores, clubes, usuários, denúncias, erros do app, Wikidata, organizadores dos planos, conquistas, missões, ranking, saúde do catálogo, integrações, mapeamento de gêneros e reprocessamento) usam a mesma grade, com todas as colunas ordenáveis, contagem ("Mostrando 26–50 de 1.039 livros"), navegação entre páginas e escolha de 10, 25, 50 ou 100 por página. O tamanho e a ordenação ficam salvos por tabela. Livros mostram a capa e autores a foto. Detalhes longos (candidatos do Wikidata, pilha de erro, itens de execução) abrem numa linha abaixo do registro. Livros e autores paginam, ordenam e buscam no banco, e passam a mostrar todos os registros (antes, só os 200 livros e os 500 autores mais recentes). Wikidata: autores mostra todos os que estão em revisão manual (antes, só 200 de 316). Migração `admin_grades` (views `admin_obras` e `admin_autores`).
