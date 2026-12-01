@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- **Busca de livros volta a buscar enquanto a pessoa digita:** a partir da 3ª letra do título ou do autor, ou com o ISBN completo, a busca dispara sozinha depois de uma pausa na digitação, como era antes da troca para os campos separados. O botão Buscar continua valendo, inclusive para termos curtos. Apagar tudo volta ao acervo. Regra em `src/lib/buscaLivros.ts`.
 - **Autor sumido para quem não é admin:** o vínculo entre obra e autor (`obra_autores`) não tinha política de leitura, então só admins viam o autor na página da obra, na trilha do clube e no acervo da Busca. Migração `ler_obra_autores`.
 
 ### Adicionado
