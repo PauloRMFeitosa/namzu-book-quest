@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONFIG_PADRAO,
   anoDaObra,
+  assuntosDoGenero,
   avaliarVolume,
   candidatosDoOpenLibrary,
   capaDoGoogle,
@@ -15,6 +16,8 @@ import {
   orcamentoDaExecucao,
   reservaDaEdicaoOpenLibrary,
   slugDaObra,
+  urlDaCarga,
+  validarFiltros,
 } from "../../supabase/functions/_shared/importacaoAcervo";
 
 const SINOPSE = "Um livro sobre hábitos. ".repeat(10);
@@ -168,5 +171,49 @@ describe("textos e chaves", () => {
 
   it("gera slug único por ISBN", () => {
     expect(slugDaObra("Hábitos Atômicos: Um método", "9788550807560")).toBe("habitos-atomicos-um-metodo-9788550807560");
+  });
+});
+
+describe("cargas do Admin", () => {
+  it("usa a edição que bateu com a busca, com ISBN e título dela", () => {
+    const docs = [
+      {
+        key: "/works/OL1W",
+        title: "The Book of the Dead",
+        author_name: ["E. A. Wallis Budge"],
+        first_publish_year: 1894,
+        readinglog_count: 182,
+        isbn: ["9788550807560", "9780140455502"],
+        editions: { docs: [{ isbn: ["9788537012307", "8537012300"], title: "O livro dos mortos do antigo Egito", publisher: ["Madras"] }] },
+      },
+    ];
+    expect(candidatosDoOpenLibrary(docs)[0]).toMatchObject({ isbn13: "9788537012307", titulo: "O livro dos mortos do antigo Egito" });
+  });
+
+  it("cai para os ISBNs da obra quando a edição não é brasileira", () => {
+    const docs = [{ title: "Obra", isbn: ["9788550807560"], editions: { docs: [{ isbn: ["9789722345678"], title: "Edição de Portugal" }] } }];
+    expect(candidatosDoOpenLibrary(docs)[0]).toMatchObject({ isbn13: "9788550807560", titulo: "Obra" });
+  });
+
+  it("valida os filtros", () => {
+    expect(validarFiltros({ editora: "", autor: " ", genero: "" })).toBe("Informe a editora, o autor ou o gênero.");
+    expect(validarFiltros({ editora: "M", autor: "", genero: "" })).toMatch(/pelo menos 2 letras/);
+    expect(validarFiltros({ editora: "Madras", autor: "", genero: "" })).toBeNull();
+  });
+
+  it("traduz o gênero para os assuntos em inglês do Open Library", () => {
+    expect(assuntosDoGenero("Maçonaria")).toEqual(["Maçonaria", "freemasonry", "freemasons"]);
+    expect(assuntosDoGenero("Culinária baiana")).toEqual(["Culinária baiana"]);
+    expect(assuntosDoGenero(" ")).toEqual([]);
+  });
+
+  it("monta a busca só com os filtros preenchidos", () => {
+    const url = new URL(urlDaCarga({ editora: "Madras", autor: "", genero: "maçonaria" }, 2));
+    expect(url.searchParams.get("q")).toBe('language:por publisher:"Madras" subject:("maçonaria" OR "freemasonry" OR "freemasons")');
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("sort")).toBe("readinglog");
+    expect(url.searchParams.get("fields")).toContain("editions.isbn");
+    const soAutor = new URL(urlDaCarga({ editora: "", autor: 'Rizzardo "da" Camino', genero: "" }, 1));
+    expect(soAutor.searchParams.get("q")).toBe('language:por author:"Rizzardo da Camino"');
   });
 });

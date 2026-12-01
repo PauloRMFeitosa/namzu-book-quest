@@ -1,8 +1,14 @@
 // Edge function: importar-acervo
 // Aumenta o acervo com os livros mais lidos em português, usando a cota do
 // Google Books que o app não gastou no dia. Chamada pelo pg_cron de madrugada
-// (job importacao-acervo) ou por um admin. Com { "simular": true }, mostra o
-// que entraria, sem gravar livros no catálogo. Regras em docs/importacao-acervo.md.
+// (job importacao-acervo) ou por um admin. Regras em docs/importacao-acervo.md.
+//
+// Ações (campo `acao` do corpo):
+//   - "processar" (padrão): consulta a fila e grava os livros completos.
+//     Com { "simular": true }, mostra o que entraria sem gravar livros; com
+//     { "carga_id": "..." }, processa só aquela carga.
+//   - "previa" (só admin): o que uma carga por editora/autor/gênero traria.
+//   - "preparar" (só admin): cria a carga e põe os livros na fila, com prioridade.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { autorizarAdminOuCron } from "../_shared/auth.ts";
@@ -11,18 +17,22 @@ import {
   anoDaObra,
   avaliarVolume,
   type Candidato,
+  capaDaPrevia,
   capaDoOpenLibrary,
   candidatosDoOpenLibrary,
   chaveDoTitulo,
   type ConfigImportacao,
   diaDaCota,
+  type FiltrosDeCarga,
   lerConfig,
   normalizarNome,
   orcamentoDaExecucao,
   type Reserva,
   reservaDaEdicaoOpenLibrary,
   slugDaObra,
+  urlDaCarga,
   urlMaisLidosOpenLibrary,
+  validarFiltros,
 } from "../_shared/importacaoAcervo.ts";
 
 const corsHeaders = {
@@ -38,6 +48,11 @@ const json = (body: unknown, status = 200) =>
 const TEMPO_MAXIMO_MS = 110_000;
 /** Páginas do Open Library lidas por execução para abastecer a fila. */
 const PAGINAS_POR_EXECUCAO = 3;
+/** Uma carga do Admin lê até 10 páginas de 100 obras (as mais lidas primeiro). */
+const PAGINAS_POR_CARGA = 10;
+/** Prioridade das cargas do Admin sobre a lista geral de mais lidos. */
+const PRIORIDADE_DA_CARGA = 10;
+const CABECALHO_OPEN_LIBRARY = { "User-Agent": "NAMZU/1.0 (importacao de acervo)" };
 
 type Situacao = "importado" | "ja_existe" | "incompleto" | "nao_encontrado" | "erro";
 
@@ -73,7 +88,7 @@ async function abastecerFila(db: SupabaseClient, config: ConfigImportacao, preci
   let pagina = config.pagina_open_library;
   let novos = 0;
   for (let i = 0; i < PAGINAS_POR_EXECUCAO && (count ?? 0) + novos < precisa; i++) {
-    const res = await fetch(urlMaisLidosOpenLibrary(pagina), { headers: { "User-Agent": "NAMZU/1.0 (importacao de acervo)" } }).catch(() => null);
+    const res = await fetch(urlMaisLidosOpenLibrary(pagina), { headers: CABECALHO_OPEN_LIBRARY }).catch(() => null);
     if (!res?.ok) break;
     const dados = await res.json().catch(() => null);
     const candidatos = candidatosDoOpenLibrary(dados?.docs);
@@ -138,7 +153,7 @@ async function capaExiste(isbn13: string): Promise<string | null> {
 /** Capa, editora e páginas da edição no Open Library (não gasta cota do Google). */
 async function reservaDoOpenLibrary(isbn13: string): Promise<Reserva> {
   const [ficha, capa] = await Promise.all([
-    fetch(`https://openlibrary.org/isbn/${isbn13}.json`, { headers: { "User-Agent": "NAMZU/1.0 (importacao de acervo)" } })
+    fetch(`https://openlibrary.org/isbn/${isbn13}.json`, { headers: CABECALHO_OPEN_LIBRARY })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
     capaExiste(isbn13),
@@ -228,6 +243,107 @@ async function processar(
   return { situacao: "importado", obraId: obra.id, titulo: livro.titulo };
 }
 
+// ── Cargas do Admin ──
+
+function filtrosDoCorpo(corpo: Record<string, unknown>): FiltrosDeCarga {
+  const texto = (v: unknown) => String(v ?? "").trim().slice(0, 120);
+  return { editora: texto(corpo?.editora), autor: texto(corpo?.autor), genero: texto(corpo?.genero) };
+}
+
+/** Lê a busca da carga no Open Library e separa o que já está no catálogo. */
+async function buscarCarga(db: SupabaseClient, filtros: FiltrosDeCarga) {
+  let encontrados = 0;
+  const candidatos: Candidato[] = [];
+  const vistos = new Set<string>();
+  for (let pagina = 1; pagina <= PAGINAS_POR_CARGA; pagina++) {
+    const res = await fetch(urlDaCarga(filtros, pagina), { headers: CABECALHO_OPEN_LIBRARY }).catch(() => null);
+    if (!res?.ok) {
+      if (pagina === 1) throw new Error("O Open Library não respondeu. Tente de novo em alguns minutos.");
+      break;
+    }
+    const dados = await res.json().catch(() => null);
+    if (pagina === 1) encontrados = Number(dados?.numFound) || 0;
+    const docs = Array.isArray(dados?.docs) ? dados.docs : [];
+    for (const c of candidatosDoOpenLibrary(docs)) {
+      if (vistos.has(c.isbn13)) continue;
+      vistos.add(c.isbn13);
+      candidatos.push(c);
+    }
+    if (docs.length < 100) break;
+  }
+
+  const noCatalogo = new Set<string>();
+  for (let i = 0; i < candidatos.length; i += 100) {
+    const lote = candidatos.slice(i, i + 100).map((c) => c.isbn13);
+    const { data } = await db.from("edicoes").select("isbn_13").in("isbn_13", lote);
+    for (const e of data ?? []) noCatalogo.add(e.isbn_13);
+  }
+  const novos = candidatos.filter((c) => !noCatalogo.has(c.isbn13));
+  return { encontrados, comEdicaoBrasileira: candidatos.length, jaNoCatalogo: noCatalogo.size, novos };
+}
+
+async function previaDaCarga(db: SupabaseClient, filtros: FiltrosDeCarga) {
+  const r = await buscarCarga(db, filtros);
+  return {
+    encontrados: r.encontrados,
+    com_edicao_brasileira: r.comEdicaoBrasileira,
+    ja_no_catalogo: r.jaNoCatalogo,
+    novos: r.novos.length,
+    amostra: r.novos.slice(0, 24).map((c) => ({
+      isbn13: c.isbn13,
+      titulo: c.titulo,
+      autor: c.autor,
+      ano: c.ano_original,
+      capa: capaDaPrevia(c.isbn13),
+    })),
+  };
+}
+
+async function prepararCarga(db: SupabaseClient, filtros: FiltrosDeCarga, criadoPor: string | null) {
+  const r = await buscarCarga(db, filtros);
+  const { data: carga, error } = await db
+    .from("acervo_cargas")
+    .insert({
+      editora: filtros.editora || null,
+      autor: filtros.autor || null,
+      genero: filtros.genero || null,
+      encontrados: r.encontrados,
+      com_edicao_brasileira: r.comEdicaoBrasileira,
+      ja_no_catalogo: r.jaNoCatalogo,
+      criado_por: criadoPor,
+    })
+    .select("id")
+    .single();
+  if (error || !carga) throw new Error(error?.message ?? "Não foi possível criar a carga.");
+
+  // Livro que já estava na fila e ainda não foi consultado passa para esta carga;
+  // o que já foi consultado antes fica como está.
+  let enfileirados = 0;
+  for (let i = 0; i < r.novos.length; i += 100) {
+    const lote = r.novos.slice(i, i + 100);
+    const isbns = lote.map((c) => c.isbn13);
+    const { data: existentes } = await db.from("acervo_candidatos").select("isbn13, status").in("isbn13", isbns);
+    const naFila = new Map((existentes ?? []).map((e) => [e.isbn13, e.status]));
+    const pendentes = isbns.filter((i) => naFila.get(i) === "pendente");
+    if (pendentes.length) {
+      await db.from("acervo_candidatos").update({ carga_id: carga.id, prioridade: PRIORIDADE_DA_CARGA }).in("isbn13", pendentes);
+      enfileirados += pendentes.length;
+    }
+    const inserir = lote
+      .filter((c) => !naFila.has(c.isbn13))
+      .map((c) => ({ ...c, carga_id: carga.id, prioridade: PRIORIDADE_DA_CARGA }));
+    if (inserir.length) {
+      const { data: inseridos } = await db
+        .from("acervo_candidatos")
+        .upsert(inserir, { onConflict: "isbn13", ignoreDuplicates: true })
+        .select("isbn13");
+      enfileirados += inseridos?.length ?? 0;
+    }
+  }
+  await db.from("acervo_cargas").update({ enfileirados }).eq("id", carga.id);
+  return { carga_id: carga.id, encontrados: r.encontrados, com_edicao_brasileira: r.comEdicaoBrasileira, ja_no_catalogo: r.jaNoCatalogo, enfileirados };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   const inicio = Date.now();
@@ -237,8 +353,23 @@ Deno.serve(async (req) => {
 
   const corpo = await req.json().catch(() => ({}));
   const simular = corpo?.simular === true;
+  const acao = String(corpo?.acao ?? "processar");
+  const cargaId = typeof corpo?.carga_id === "string" ? corpo.carga_id : null;
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  if (acao === "previa" || acao === "preparar") {
+    if (auth.origem !== "admin") return json({ error: "Só um admin prepara cargas." }, 403);
+    const filtros = filtrosDoCorpo(corpo);
+    const problema = validarFiltros(filtros);
+    if (problema) return json({ error: problema }, 400);
+    try {
+      return json(acao === "previa" ? await previaDaCarga(db, filtros) : await prepararCarga(db, filtros, auth.usuarioId));
+    } catch (e) {
+      return json({ error: String((e as Error)?.message ?? e) }, 502);
+    }
+  }
+  if (acao !== "processar") return json({ error: `Ação desconhecida: ${acao}` }, 400);
   const chave = Deno.env.get("GOOGLE_BOOKS_API_KEY");
   if (!chave) return json({ error: "GOOGLE_BOOKS_API_KEY não configurada" }, 500);
 
@@ -268,12 +399,16 @@ Deno.serve(async (req) => {
     : await db.from("acervo_importacao_execucoes").insert({ dia, orcamento }).select("id").single();
 
   try {
-    resumo.candidatos_novos = await abastecerFila(db, config, orcamento);
+    if (!cargaId) resumo.candidatos_novos = await abastecerFila(db, config, orcamento);
 
-    const { data: fila } = await db
+    // Cargas do Admin primeiro (prioridade), depois os mais lidos.
+    let consultaDaFila = db
       .from("acervo_candidatos")
       .select("isbn13, ol_work, titulo, autor, ano_original, leituras")
-      .eq("status", "pendente")
+      .eq("status", "pendente");
+    if (cargaId) consultaDaFila = consultaDaFila.eq("carga_id", cargaId);
+    const { data: fila } = await consultaDaFila
+      .order("prioridade", { ascending: false })
       .order("leituras", { ascending: false })
       .limit(orcamento);
 
