@@ -57,3 +57,6 @@ verify_jwt = false
 
 [functions.cancelar-emails]
 verify_jwt = false
+
+[functions.importar-acervo]
+verify_jwt = false
