@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Archive, ArchiveRestore, Pencil, Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,11 @@ import {
   organizadoresPorPlano,
   planoDoOrganizador,
   planosAtivos,
+  type OrganizadorComPlano,
   type Plano,
 } from "@/lib/planos";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 import { cn } from "@/lib/utils";
 
 // Admin > Planos: cadastro dos planos do organizador, recursos de cada um e
@@ -177,54 +180,114 @@ const Organizadores = ({ planos, todos }: { planos: Plano[]; todos: Plano[] }) =
   const atribuir = useAtribuirPlano();
   const padrao = planos.find((p) => p.padrao);
 
-  if (isLoading) return <Skeleton className="h-32 rounded-xl" />;
+  const valor = useCallback(
+    (o: OrganizadorComPlano, coluna: string) => {
+      switch (coluna) {
+        case "nome":
+          return o.nome;
+        case "clubes":
+          return o.clubes;
+        case "maior-clube":
+          return o.maior_clube;
+        case "situacao":
+          return excessosDoOrganizador(o, planoDoOrganizador(o, todos)).length;
+        case "plano":
+          return planoDoOrganizador(o, todos)?.nome ?? null;
+        default:
+          return null;
+      }
+    },
+    [todos],
+  );
+
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "planos-organizadores",
+    linhas: organizadores,
+    valor,
+    ordemPadrao: { coluna: "nome", direcao: "asc" },
+  });
+
   if (error) return <ErroDoPainel erro={error} />;
-  if (organizadores.length === 0) return <p className="text-sm text-muted-foreground">Ainda não há organizadores.</p>;
+
+  const colunas: ColunaGrade<OrganizadorComPlano>[] = [
+    {
+      id: "nome",
+      rotulo: "Organizador",
+      ordenavel: true,
+      className: "min-w-[10rem]",
+      celula: (o) => <span className="font-medium break-words">{o.nome}</span>,
+    },
+    {
+      id: "clubes",
+      rotulo: "Clubes",
+      ordenavel: true,
+      className: "text-right tabular-nums",
+      celula: (o) => o.clubes,
+    },
+    {
+      id: "maior-clube",
+      rotulo: "Maior clube",
+      ordenavel: true,
+      className: "hidden sm:table-cell text-right tabular-nums whitespace-nowrap",
+      celula: (o) => (o.maior_clube === 1 ? "1 membro" : `${o.maior_clube} membros`),
+    },
+    {
+      id: "situacao",
+      rotulo: "Uso",
+      ordenavel: true,
+      className: "min-w-[10rem]",
+      celula: (o) => {
+        const excessos = excessosDoOrganizador(o, planoDoOrganizador(o, todos));
+        if (excessos.length === 0) return <span className="text-xs text-muted-foreground">Dentro do plano</span>;
+        return (
+          <span className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
+            Acima do plano: {excessos.join("; ")}
+          </span>
+        );
+      },
+    },
+    {
+      id: "plano",
+      rotulo: "Plano",
+      ordenavel: true,
+      className: "text-right",
+      celula: (o) => (
+        <Select
+          value={o.plano_id ?? PADRAO}
+          disabled={atribuir.isPending}
+          onValueChange={(valor) => atribuir.mutate({ userId: o.user_id, planoId: valor === PADRAO ? null : valor })}
+        >
+          <SelectTrigger className="ml-auto h-9 w-44 sm:w-56" aria-label={`Plano de ${o.nome}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={PADRAO}>{padrao ? `Padrão (${padrao.nome})` : "Sem plano"}</SelectItem>
+            {todos
+              .filter((p) => !p.arquivado_em || p.id === o.plano_id)
+              .map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.nome}
+                  {p.arquivado_em ? " (arquivado)" : ""}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      ),
+    },
+  ];
 
   return (
-    <ul className="flex flex-col divide-y divide-border">
-      {organizadores.map((o) => {
-        const plano = planoDoOrganizador(o, todos);
-        const excessos = excessosDoOrganizador(o, plano);
-        return (
-          <li key={o.user_id} className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 py-3">
-            <div className="min-w-0">
-              <p className="font-medium break-words">{o.nome}</p>
-              <p className="text-xs text-muted-foreground">
-                {o.clubes === 1 ? "1 clube" : `${o.clubes} clubes`} · maior com{" "}
-                {o.maior_clube === 1 ? "1 membro" : `${o.maior_clube} membros`}
-              </p>
-              {excessos.length > 0 && (
-                <p className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300 mt-0.5">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden="true" />
-                  Acima do plano: {excessos.join("; ")}
-                </p>
-              )}
-            </div>
-            <Select
-              value={o.plano_id ?? PADRAO}
-              disabled={atribuir.isPending}
-              onValueChange={(valor) => atribuir.mutate({ userId: o.user_id, planoId: valor === PADRAO ? null : valor })}
-            >
-              <SelectTrigger className="h-9 w-full sm:w-56 shrink-0" aria-label={`Plano de ${o.nome}`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={PADRAO}>{padrao ? `Padrão (${padrao.nome})` : "Sem plano"}</SelectItem>
-                {todos
-                  .filter((p) => !p.arquivado_em || p.id === o.plano_id)
-                  .map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.nome}
-                      {p.arquivado_em ? " (arquivado)" : ""}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </li>
-        );
-      })}
-    </ul>
+    <GradeAdmin
+      colunas={colunas}
+      linhas={visiveis}
+      total={total}
+      controle={controle}
+      idDaLinha={(o) => o.user_id}
+      nome={{ singular: "organizador", plural: "organizadores" }}
+      carregando={isLoading}
+      vazio={<p className="text-sm text-muted-foreground">Ainda não há organizadores.</p>}
+    />
   );
 };
 

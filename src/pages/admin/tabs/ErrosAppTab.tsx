@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bug, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/constants/queryKeys";
-import { ROTULO_DA_ORIGEM, agruparErros, type ErroRegistrado } from "@/lib/monitoramento";
+import { ROTULO_DA_ORIGEM, agruparErros, type ErroRegistrado, type GrupoDeErros } from "@/lib/monitoramento";
 import { cn } from "@/lib/utils";
+import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
+import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
 
 // Erros que o app encontrou no navegador das pessoas (tabela `erros_app`),
 // agrupados por assinatura. Ver docs/monitoramento.md.
@@ -26,7 +27,7 @@ const quando = (iso: string) =>
 export const ErrosAppTab = () => {
   const [dias, setDias] = useState(7);
   const [ambiente, setAmbiente] = useState<"producao" | "preview">("producao");
-  const [aberto, setAberto] = useState<string | null>(null);
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
 
   const { data: erros = [], isLoading, isFetching, refetch, error } = useQuery({
     queryKey: queryKeys.admin.errosApp(dias),
@@ -45,8 +46,108 @@ export const ErrosAppTab = () => {
     },
   });
 
-  const doAmbiente = erros.filter((e) => e.ambiente === ambiente);
-  const grupos = agruparErros(doAmbiente);
+  const doAmbiente = useMemo(() => erros.filter((e) => e.ambiente === ambiente), [erros, ambiente]);
+  const grupos = useMemo(() => agruparErros(doAmbiente), [doAmbiente]);
+
+  const valor = useCallback((g: GrupoDeErros, coluna: string) => {
+    switch (coluna) {
+      case "mensagem":
+        return g.mensagem;
+      case "origem":
+        return ROTULO_DA_ORIGEM[g.origem] ?? g.origem;
+      case "ocorrencias":
+        return g.ocorrencias;
+      case "pessoas":
+        return g.pessoas;
+      case "primeira":
+        return g.primeira;
+      case "ultima":
+        return g.ultima;
+      default:
+        return null;
+    }
+  }, []);
+
+  const { controle, total, visiveis } = useGradeLocal({
+    chave: "erros-app",
+    linhas: grupos,
+    valor,
+    ordemPadrao: { coluna: "ultima", direcao: "desc" },
+    dependencias: [dias, ambiente],
+  });
+
+  const alternarAberto = (assinatura: string) =>
+    setAbertos((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(assinatura)) proximo.delete(assinatura);
+      else proximo.add(assinatura);
+      return proximo;
+    });
+
+  const colunas: ColunaGrade<GrupoDeErros>[] = [
+    {
+      id: "mensagem",
+      rotulo: "Erro",
+      ordenavel: true,
+      className: "min-w-[14rem]",
+      celula: (g) => <span className="font-medium break-words line-clamp-2">{g.mensagem}</span>,
+    },
+    {
+      id: "origem",
+      rotulo: "Origem",
+      ordenavel: true,
+      className: "hidden md:table-cell",
+      celula: (g) => <Badge variant="outline" className="whitespace-nowrap">{ROTULO_DA_ORIGEM[g.origem] ?? g.origem}</Badge>,
+    },
+    {
+      id: "ocorrencias",
+      rotulo: "Vezes",
+      ordenavel: true,
+      className: "text-right tabular-nums",
+      celula: (g) => g.ocorrencias,
+    },
+    {
+      id: "pessoas",
+      rotulo: "Pessoas",
+      ordenavel: true,
+      className: "hidden sm:table-cell text-right tabular-nums",
+      celula: (g) => g.pessoas,
+    },
+    {
+      id: "primeira",
+      rotulo: "Primeira",
+      ordenavel: true,
+      className: "hidden lg:table-cell whitespace-nowrap text-xs text-muted-foreground",
+      celula: (g) => quando(g.primeira),
+    },
+    {
+      id: "ultima",
+      rotulo: "Última",
+      ordenavel: true,
+      className: "whitespace-nowrap text-xs text-muted-foreground",
+      celula: (g) => quando(g.ultima),
+    },
+    {
+      id: "acoes",
+      rotulo: <span className="sr-only">Ações</span>,
+      className: "text-right",
+      celula: (g) => {
+        const expandido = abertos.has(g.assinatura);
+        return (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 gap-1 text-xs"
+            aria-expanded={expandido}
+            onClick={() => alternarAberto(g.assinatura)}
+          >
+            {expandido ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            {expandido ? "Ocultar" : "Ver detalhes"}
+          </Button>
+        );
+      },
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,81 +194,64 @@ export const ErrosAppTab = () => {
         ))}
       </div>
 
-      {isLoading ? (
-        <div className="flex flex-col gap-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-16 rounded-xl" />
-          ))}
-        </div>
-      ) : error ? (
+      {error ? (
         <p role="alert" className="text-sm text-destructive">
           Não foi possível carregar os erros: {(error as { message?: string }).message ?? "erro desconhecido"}
         </p>
-      ) : grupos.length === 0 ? (
-        <div className="card-soft p-8 text-center text-sm text-muted-foreground">
-          Nenhum erro registrado neste período.
-        </div>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            {grupos.length === 1 ? "1 erro diferente" : `${grupos.length} erros diferentes`}, {doAmbiente.length}{" "}
-            {doAmbiente.length === 1 ? "ocorrência" : "ocorrências"}
-            {erros.length >= LIMITE ? ` (mostrando as ${LIMITE} mais recentes)` : ""}.
-          </p>
-          <ul className="flex flex-col gap-2">
-            {grupos.map((g) => {
-              const expandido = aberto === g.assinatura;
+          {!isLoading && grupos.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {grupos.length === 1 ? "1 erro diferente" : `${grupos.length} erros diferentes`}, {doAmbiente.length}{" "}
+              {doAmbiente.length === 1 ? "ocorrência" : "ocorrências"}
+              {erros.length >= LIMITE ? ` (mostrando as ${LIMITE} mais recentes)` : ""}.
+            </p>
+          )}
+          <GradeAdmin
+            colunas={colunas}
+            linhas={visiveis}
+            total={total}
+            controle={controle}
+            idDaLinha={(g) => g.assinatura}
+            nome={{ singular: "erro diferente", plural: "erros diferentes" }}
+            carregando={isLoading}
+            vazio={
+              <div className="card-soft p-8 text-center text-sm text-muted-foreground">
+                Nenhum erro registrado neste período.
+              </div>
+            }
+            detalhe={(g) => {
+              if (!abertos.has(g.assinatura)) return null;
               return (
-                <li key={g.assinatura} className="rounded-xl border border-border bg-card">
-                  <button
-                    type="button"
-                    aria-expanded={expandido}
-                    onClick={() => setAberto(expandido ? null : g.assinatura)}
-                    className="w-full text-left p-3 flex items-start gap-2"
-                  >
-                    {expandido ? <ChevronDown className="w-4 h-4 mt-1 shrink-0" /> : <ChevronRight className="w-4 h-4 mt-1 shrink-0" />}
-                    <span className="min-w-0 flex-1 flex flex-col gap-1">
-                      <span className="font-medium break-words">{g.mensagem}</span>
-                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <Badge variant="outline">{ROTULO_DA_ORIGEM[g.origem] ?? g.origem}</Badge>
-                        <span>
-                          {g.ocorrencias} {g.ocorrencias === 1 ? "vez" : "vezes"}
-                        </span>
-                        <span>
-                          {g.pessoas} {g.pessoas === 1 ? "pessoa" : "pessoas"}
-                        </span>
-                        <span>última: {quando(g.ultima)}</span>
-                      </span>
-                    </span>
-                  </button>
-                  {expandido && (
-                    <div className="border-t border-border p-3 flex flex-col gap-2 text-sm">
-                      <p>
-                        <span className="text-muted-foreground">Primeira vez:</span> {quando(g.primeira)}
-                      </p>
-                      <p className="break-words">
-                        <span className="text-muted-foreground">Telas:</span> {g.rotas.join(", ") || "não informada"}
-                      </p>
-                      <p>
-                        <span className="text-muted-foreground">Versões:</span> {g.versoes.join(", ") || "não informada"}
-                      </p>
-                      <p className="break-words">
-                        <span className="text-muted-foreground">Navegador (última vez):</span>{" "}
-                        {g.exemplo.navegador ?? "não informado"}
-                      </p>
-                      {g.exemplo.pilha ? (
-                        <pre className="text-xs bg-muted rounded-lg p-3 overflow-auto max-h-72 whitespace-pre-wrap break-words">
-                          {g.exemplo.pilha}
-                        </pre>
-                      ) : (
-                        <p className="text-muted-foreground">Sem pilha de execução.</p>
-                      )}
-                    </div>
+                <div className="rounded-lg bg-muted/40 p-3 flex flex-col gap-2 text-sm">
+                  <p className="break-words font-medium">{g.mensagem}</p>
+                  <p className="md:hidden">
+                    <span className="text-muted-foreground">Origem:</span> {ROTULO_DA_ORIGEM[g.origem] ?? g.origem}
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Primeira vez:</span> {quando(g.primeira)}
+                  </p>
+                  <p className="break-words">
+                    <span className="text-muted-foreground">Telas:</span> {g.rotas.join(", ") || "não informada"}
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Versões:</span> {g.versoes.join(", ") || "não informada"}
+                  </p>
+                  <p className="break-words">
+                    <span className="text-muted-foreground">Navegador (última vez):</span>{" "}
+                    {g.exemplo.navegador ?? "não informado"}
+                  </p>
+                  {g.exemplo.pilha ? (
+                    <pre className="text-xs bg-muted rounded-lg p-3 overflow-auto max-h-72 whitespace-pre-wrap break-words">
+                      {g.exemplo.pilha}
+                    </pre>
+                  ) : (
+                    <p className="text-muted-foreground">Sem pilha de execução.</p>
                   )}
-                </li>
+                </div>
               );
-            })}
-          </ul>
+            }}
+          />
         </>
       )}
     </div>
