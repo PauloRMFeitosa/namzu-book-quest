@@ -49,6 +49,7 @@ const ConfigurarNotificacoes = carregarPagina(() => import("./pages/configuracoe
 const LembreteParaLer = carregarPagina(() => import("./pages/configuracoes/LembreteParaLer"));
 const LivrosParados = carregarPagina(() => import("./pages/configuracoes/LivrosParados"));
 const TermosDeUso = carregarPagina(() => import("./pages/TermosDeUso"));
+const Sobre = carregarPagina(() => import("./pages/Sobre"));
 const CadastroManual = carregarPagina(() => import("./pages/CadastroManual"));
 const ObraDetalhe = carregarPagina(() => import("./pages/ObraDetalhe"));
 const AutorDetalhe = carregarPagina(() => import("./pages/AutorDetalhe"));
@@ -150,6 +151,7 @@ const App = () => (
             <Route path="/configuracoes/notificacoes/lembrete" element={<ProtectedRoute><LembreteParaLer /></ProtectedRoute>} />
             <Route path="/configuracoes/notificacoes/livros-parados" element={<ProtectedRoute><LivrosParados /></ProtectedRoute>} />
             <Route path="/termos" element={<TermosDeUso />} />
+            <Route path="/sobre" element={<Sobre />} />
             <Route path="/cadastro-manual" element={<ProtectedRoute><CadastroManual /></ProtectedRoute>} />
             <Route path="/obras/:id" element={<ProtectedRoute><ObraDetalhe /></ProtectedRoute>} />
             <Route path="/autores/:id" element={<ProtectedRoute><AutorDetalhe /></ProtectedRoute>} />

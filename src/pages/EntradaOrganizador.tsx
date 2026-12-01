@@ -135,9 +135,11 @@ const EntradaOrganizador = () => {
               Entrar
             </Link>
           </p>
-          <Link to="/termos" className="text-xs text-center text-muted-foreground underline underline-offset-2">
-            Termos de Uso e Política de Privacidade
-          </Link>
+          <p className="text-xs text-center text-muted-foreground">
+            <Link to="/sobre" className="underline underline-offset-2">Sobre o NAMZU</Link>
+            {" · "}
+            <Link to="/termos" className="underline underline-offset-2">Termos de Uso e Política de Privacidade</Link>
+          </p>
         </div>
       </div>
     </div>

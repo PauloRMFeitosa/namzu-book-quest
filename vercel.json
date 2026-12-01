@@ -54,6 +54,23 @@
       "destination": "/api/pagina-clube?endereco=:endereco"
     },
     {
+      "source": "/sobre",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|SkypeUriPreview|Pinterest|redditbot|vkShare).*"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "app"
+        }
+      ],
+      "destination": "/sobre/previa.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
