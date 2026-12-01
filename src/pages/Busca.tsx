@@ -43,6 +43,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ESPERA_DA_DIGITACAO_MS, camposVazios, mesmoPedido, pedidoAutomatico } from "@/lib/buscaLivros";
 
 type AddStatus = "quero_ler" | "lido";
 
@@ -127,6 +128,22 @@ const Busca = () => {
   const [visiveis, setVisiveis] = useState(PAGE_SIZE);
 
   const mostrandoAcervo = !submitted;
+
+  // Busca enquanto digita: a partir da 3ª letra do título ou do autor, ou com
+  // o ISBN completo, depois de uma pausa na digitação. Apagar tudo volta ao acervo.
+  useEffect(() => {
+    const campos = { titulo: fTitulo, autor: fAutor, isbn: fIsbn };
+    if (camposVazios(campos)) {
+      setSubmitted(null);
+      return;
+    }
+    const pedido = pedidoAutomatico(campos);
+    if (!pedido) return;
+    const t = setTimeout(() => {
+      setSubmitted((atual) => (mesmoPedido(atual, pedido) ? atual : pedido));
+    }, ESPERA_DA_DIGITACAO_MS);
+    return () => clearTimeout(t);
+  }, [fTitulo, fAutor, fIsbn]);
 
   // Acervo (apenas quando não há termo de busca)
   const { data: acervo = [], isLoading: loadingAcervo } = useAcervoObras(mostrandoAcervo);
