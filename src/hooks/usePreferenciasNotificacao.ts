@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { comPadroes, type PreferenciasNotificacao } from "@/lib/preferenciasNotificacao";
+import { COLUNAS_DE_PREFERENCIAS, comPadroes, type PreferenciasNotificacao } from "@/lib/preferenciasNotificacao";
 
-// Preferências de notificação: e-mail por grupo e lembrete de leitura
+// Preferências de notificação: celular e e-mail por grupo e lembretes
 // (src/lib/preferenciasNotificacao.ts, docs/notificacoes-email.md).
 
 const chave = (userId: string) => ["preferencias-notificacao", userId] as const;
@@ -19,11 +19,11 @@ export function usePreferenciasNotificacao() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("preferencias_notificacao")
-        .select("email,email_encontros,email_avisos,email_leitura_clube,email_conversas,email_novos_membros,email_lembretes,lembrete_leitura")
+        .select(COLUNAS_DE_PREFERENCIAS)
         .eq("user_id", user!.id)
         .maybeSingle();
       if (error) throw error;
-      return comPadroes(data as Partial<PreferenciasNotificacao> | null);
+      return comPadroes(data as unknown as Partial<PreferenciasNotificacao> | null);
     },
   });
 
@@ -46,5 +46,20 @@ export function usePreferenciasNotificacao() {
     },
   });
 
-  return { preferencias: consulta.data ?? comPadroes(null), carregando: consulta.isLoading, alterar };
+  const horaHabitual = useQuery({
+    queryKey: ["minha-hora-de-leitura", user?.id ?? ""],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("minha_hora_de_leitura");
+      if (error) throw error;
+      return (data as number | null) ?? null;
+    },
+  });
+
+  return {
+    preferencias: consulta.data ?? comPadroes(null),
+    carregando: consulta.isLoading,
+    alterar,
+    horaHabitual: horaHabitual.data ?? null,
+  };
 }

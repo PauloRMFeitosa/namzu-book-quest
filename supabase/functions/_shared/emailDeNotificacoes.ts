@@ -18,8 +18,17 @@ export interface ItemDoEmail {
   mensagem: string | null;
   link_url: string | null;
   tipo?: string | null;
-  /** notificacoes.detalhes; hoje só o lembrete de leitura usa ({ livros, total }). */
-  detalhes?: { livros?: LivroDoLembrete[] | null; total?: number | null } | null;
+  /** notificacoes.detalhes: lista de livros do lembrete de leitura ou números do resumo semanal. */
+  detalhes?: ({ livros?: LivroDoLembrete[] | null; total?: number | null } & Partial<ResumoDaSemana>) | null;
+}
+
+export interface ResumoDaSemana {
+  paginas: number;
+  minutos: number;
+  dias: number;
+  concluidos: number;
+  ofensiva: number;
+  variacao: number | null;
 }
 
 export interface EmailMontado {
@@ -79,6 +88,15 @@ export function estiloDoTipo(tipo: string | null | undefined): Estilo {
       return { grupo: "Novos membros", icone: "👋", cor: COR.roxo, acao: "Ver membros" };
     case "lembrete_leitura":
       return { grupo: "Sua leitura", icone: "📚", cor: COR.azul, acao: "Abrir minhas leituras" };
+    case "lembrete_diario":
+      return { grupo: "Sua leitura", icone: "📚", cor: COR.azul, acao: "Ler agora" };
+    case "streak_risco":
+      return { grupo: "Ofensiva", icone: "🔥", cor: COR.laranja, acao: "Registrar leitura" };
+    case "resumo_semanal":
+      return { grupo: "Resumo da semana", icone: "📊", cor: COR.verde, acao: "Ver minhas leituras" };
+    case "conquista":
+    case "ranking":
+      return { grupo: "Conquistas", icone: "🏆", cor: COR.laranja, acao: "Ver conquistas" };
     default:
       return { grupo: "NAMZU", icone: "🔔", cor: COR.azul, acao: "Ver no NAMZU" };
   }
@@ -149,9 +167,31 @@ function htmlDoItem(i: ItemDoEmail, ultimo: boolean): string {
 <div style="font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:${e.cor.forte}">${escapar(e.grupo)}</div>
 <div style="font-size:15px;font-weight:700;color:#0F2747;margin-top:3px">${escapar(i.titulo)}</div>
 ${i.mensagem ? `<div style="font-size:14px;line-height:1.5;color:#4A5B7A;margin-top:3px">${escapar(i.mensagem)}</div>` : ""}
+${temResumo(i) ? htmlDoResumo(i) : ""}
 <a href="${link}" style="display:inline-block;margin-top:8px;font-size:13px;font-weight:700;color:${e.cor.forte};text-decoration:none">${escapar(e.acao)} &rarr;</a>
 </td></tr></table>
 </td></tr>`;
+}
+
+const temResumo = (i: ItemDoEmail) => i.tipo === "resumo_semanal" && typeof i.detalhes?.dias === "number";
+
+/** Números da semana em quadros, abaixo do texto do resumo. */
+function htmlDoResumo(i: ItemDoEmail): string {
+  const d = i.detalhes!;
+  const quadros = [
+    { valor: d.paginas ?? 0, rotulo: "páginas" },
+    { valor: d.minutos ?? 0, rotulo: "minutos" },
+    { valor: d.dias ?? 0, rotulo: (d.dias ?? 0) === 1 ? "dia com leitura" : "dias com leitura" },
+    { valor: d.ofensiva ?? 0, rotulo: "🔥 ofensiva" },
+  ];
+  const celulas = quadros
+    .map(
+      (q) =>
+        `<td width="25%" align="center" style="padding:4px"><div style="background:#E2F5EE;border-radius:12px;padding:12px 4px"><div style="font-size:22px;font-weight:800;color:#0F2747">${q.valor}</div><div style="font-size:11px;color:#4A5B7A;margin-top:2px">${escapar(q.rotulo)}</div></div></td>`,
+    )
+    .join("");
+  const extra = (d.concluidos ?? 0) > 0 ? `<p style="margin:10px 0 0;font-size:13px;color:#00875F;font-weight:600">🎉 ${d.concluidos} ${d.concluidos === 1 ? "livro concluído" : "livros concluídos"} na semana!</p>` : "";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr>${celulas}</tr></table>${extra}`;
 }
 
 const temLista = (i: ItemDoEmail) => i.tipo === "lembrete_leitura" && (i.detalhes?.livros?.length ?? 0) > 0;

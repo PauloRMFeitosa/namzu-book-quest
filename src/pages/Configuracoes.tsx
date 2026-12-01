@@ -8,10 +8,9 @@ import { queryKeys } from "@/constants/queryKeys";
 import { PageHero } from "@/components/PageHero";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { LogOut, Settings2, FileText, ChevronRight } from "lucide-react";
+import { LogOut, Settings2, FileText, ChevronRight, Bell } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { FontSizeToggle } from "@/components/FontSizeToggle";
-import { PreferenciasDeNotificacao } from "@/components/configuracoes/PreferenciasDeNotificacao";
 
 const Configuracoes = () => {
   const { user, signOut } = useAuth();
@@ -84,7 +83,19 @@ const Configuracoes = () => {
           aria-label="Alternar perfil público ou privado"
         />
       </div>
-      <PreferenciasDeNotificacao email={user?.email ?? null} />
+      <button
+        onClick={() => navigate("/configuracoes/notificacoes")}
+        className="card-soft p-4 flex items-center justify-between w-full text-left hover:bg-muted/50 transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <Bell className="w-5 h-5 text-muted-foreground" />
+          <div>
+            <p className="font-semibold text-sm">Notificações</p>
+            <p className="text-xs text-muted-foreground">Celular, e-mail, lembrete para ler e resumo da semana</p>
+          </div>
+        </div>
+        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+      </button>
       <div className="card-soft p-4 flex flex-col gap-3">
         <div>
           <p className="text-xs text-muted-foreground">Aparência</p>

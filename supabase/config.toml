@@ -52,5 +52,8 @@ verify_jwt = false
 [functions.enviar-notificacoes-email]
 verify_jwt = false
 
+[functions.enviar-notificacoes-push]
+verify_jwt = false
+
 [functions.cancelar-emails]
 verify_jwt = false

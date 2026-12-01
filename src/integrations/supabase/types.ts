@@ -2621,6 +2621,8 @@ export type Database = {
           lida: boolean | null
           link_url: string | null
           mensagem: string
+          push_em: string | null
+          push_situacao: string | null
           referencia_id: string | null
           tipo: string
           titulo: string
@@ -2636,6 +2638,8 @@ export type Database = {
           lida?: boolean | null
           link_url?: string | null
           mensagem: string
+          push_em?: string | null
+          push_situacao?: string | null
           referencia_id?: string | null
           tipo: string
           titulo: string
@@ -2650,6 +2654,8 @@ export type Database = {
           lida?: boolean | null
           link_url?: string | null
           mensagem?: string
+          push_em?: string | null
+          push_situacao?: string | null
           referencia_id?: string | null
           tipo?: string
           titulo?: string
@@ -3278,13 +3284,35 @@ export type Database = {
           atualizado_em: string
           email: boolean
           email_avisos: boolean
+          email_conquistas: boolean
           email_conversas: boolean
           email_encontros: boolean
           email_leitura_clube: boolean
           email_lembretes: boolean
           email_novos_membros: boolean
+          lembrete_diario_em: string | null
+          lembrete_diario_email: boolean
+          lembrete_diario_push: boolean
+          lembrete_diario_tipo: string | null
+          lembrete_dias: number[]
+          lembrete_horario: string
+          lembrete_inteligente: boolean
           lembrete_leitura: string
           lembrete_leitura_em: string | null
+          meta_tipo: string
+          meta_valor: number | null
+          ofensiva_em: string | null
+          ofensiva_push: boolean
+          push: boolean
+          push_avisos: boolean
+          push_conquistas: boolean
+          push_conversas: boolean
+          push_encontros: boolean
+          push_leitura_clube: boolean
+          push_lembretes: boolean
+          push_novos_membros: boolean
+          resumo_semanal_em: string | null
+          resumo_semanal_email: boolean
           user_id: string
         }
         ComputedFields: never
@@ -3292,26 +3320,70 @@ export type Database = {
           atualizado_em?: string
           email?: boolean
           email_avisos?: boolean
+          email_conquistas?: boolean
           email_conversas?: boolean
           email_encontros?: boolean
           email_leitura_clube?: boolean
           email_lembretes?: boolean
           email_novos_membros?: boolean
+          lembrete_diario_em?: string | null
+          lembrete_diario_email?: boolean
+          lembrete_diario_push?: boolean
+          lembrete_diario_tipo?: string | null
+          lembrete_dias?: number[]
+          lembrete_horario?: string
+          lembrete_inteligente?: boolean
           lembrete_leitura?: string
           lembrete_leitura_em?: string | null
+          meta_tipo?: string
+          meta_valor?: number | null
+          ofensiva_em?: string | null
+          ofensiva_push?: boolean
+          push?: boolean
+          push_avisos?: boolean
+          push_conquistas?: boolean
+          push_conversas?: boolean
+          push_encontros?: boolean
+          push_leitura_clube?: boolean
+          push_lembretes?: boolean
+          push_novos_membros?: boolean
+          resumo_semanal_em?: string | null
+          resumo_semanal_email?: boolean
           user_id: string
         }
         Update: {
           atualizado_em?: string
           email?: boolean
           email_avisos?: boolean
+          email_conquistas?: boolean
           email_conversas?: boolean
           email_encontros?: boolean
           email_leitura_clube?: boolean
           email_lembretes?: boolean
           email_novos_membros?: boolean
+          lembrete_diario_em?: string | null
+          lembrete_diario_email?: boolean
+          lembrete_diario_push?: boolean
+          lembrete_diario_tipo?: string | null
+          lembrete_dias?: number[]
+          lembrete_horario?: string
+          lembrete_inteligente?: boolean
           lembrete_leitura?: string
           lembrete_leitura_em?: string | null
+          meta_tipo?: string
+          meta_valor?: number | null
+          ofensiva_em?: string | null
+          ofensiva_push?: boolean
+          push?: boolean
+          push_avisos?: boolean
+          push_conquistas?: boolean
+          push_conversas?: boolean
+          push_encontros?: boolean
+          push_leitura_clube?: boolean
+          push_lembretes?: boolean
+          push_novos_membros?: boolean
+          resumo_semanal_em?: string | null
+          resumo_semanal_email?: boolean
           user_id?: string
         }
         Relationships: []
@@ -3965,6 +4037,14 @@ export type Database = {
           maximo: number
         }[]
       }
+      chave_publica_push: { Args: Record<PropertyKey, never>; Returns: string }
+      chaves_push: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          privada: string
+          publica: string
+        }[]
+      }
       clube_abrir_votacao_data: {
         Args: {
           p_clube_id: string
@@ -4191,6 +4271,10 @@ export type Database = {
         Args: { p_tipo: string }
         Returns: string
       }
+      guardar_chaves_push: {
+        Args: { p_privada: string; p_publica: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -4198,6 +4282,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hora_habitual_de_leitura: { Args: { p_user_id: string }; Returns: number }
       iniciar_leitura: {
         Args: { p_tipo: string; p_usuario_leitura_id: string }
         Returns: string
@@ -4219,6 +4304,14 @@ export type Database = {
         Returns: boolean
       }
       is_seguindo: { Args: { p_seguido_id: string }; Returns: boolean }
+      leitura_do_dia: {
+        Args: { p_dia: string; p_user_id: string }
+        Returns: {
+          minutos: number
+          paginas: number
+          registros: number
+        }[]
+      }
       lembretes_meta_diaria_pendentes: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4245,7 +4338,20 @@ export type Database = {
           score: number
         }[]
       }
+      mensagem_do_lembrete_diario: {
+        Args: { p_hoje: string; p_tipo_anterior: string; p_user_id: string }
+        Returns: {
+          link_url: string
+          mensagem: string
+          tipo: string
+          titulo: string
+        }[]
+      }
       meu_plano: { Args: Record<PropertyKey, never>; Returns: Json }
+      minha_hora_de_leitura: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       normalize_book_text: { Args: { input_text: string }; Returns: string }
       notificacoes_email_pendentes: {
         Args: { p_limite?: number }
@@ -4261,6 +4367,22 @@ export type Database = {
           titulo: string
           user_id: string
         }[]
+      }
+      notificacoes_push_pendentes: {
+        Args: { p_limite?: number }
+        Returns: {
+          aparelhos: Json
+          id: string
+          link_url: string
+          mensagem: string
+          tipo: string
+          titulo: string
+          user_id: string
+        }[]
+      }
+      ofensiva_de_leitura: {
+        Args: { p_hoje: string; p_user_id: string }
+        Returns: number
       }
       participa_do_clube: {
         Args: { p_clube_id: string; p_user_id: string }
@@ -4306,6 +4428,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      processar_lembretes_diarios: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       processar_lembretes_encontro: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -4318,7 +4444,19 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      processar_ofensiva_em_perigo: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      processar_resumo_semanal: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       quer_email_do_grupo: {
+        Args: { p_grupo: string; p_user_id: string }
+        Returns: boolean
+      }
+      quer_push_do_grupo: {
         Args: { p_grupo: string; p_user_id: string }
         Returns: boolean
       }
@@ -4339,6 +4477,19 @@ export type Database = {
         Args: { p_incremento?: number; p_meta_acao: string; p_user_id: string }
         Returns: undefined
       }
+      registrar_push_inscricao: {
+        Args: {
+          p_auth: string
+          p_endpoint: string
+          p_p256dh: string
+          p_user_agent?: string
+        }
+        Returns: undefined
+      }
+      remover_push_inscricao: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
       seed_estante_inicial: { Args: { p_user_id: string }; Returns: undefined }
       seguir_usuario: { Args: { p_seguido_id: string }; Returns: undefined }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
@@ -4346,6 +4497,10 @@ export type Database = {
       status_do_livro_pelas_leituras: {
         Args: { p_atual: string; p_usuario_livro_id: string }
         Returns: string
+      }
+      testar_notificacao_no_celular: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       texto_similarity: {
         Args: { texto_a: string; texto_b: string }

@@ -86,11 +86,27 @@ describe("lembrete de leitura com a lista de livros", () => {
   });
 });
 
+describe("resumo da semana", () => {
+  it("mostra os números em quadros", () => {
+    const email = montarEmail({
+      nome: "Ana",
+      itens: [{ tipo: "resumo_semanal", titulo: "Seu resumo da semana", mensagem: "Você leu em 3 dias.", link_url: "/leituras",
+        detalhes: { paginas: 137, minutos: 55, dias: 3, concluidos: 1, ofensiva: 4, variacao: 30 } }],
+      linkCancelar: "https://x/c",
+    });
+    expect(email.html).toContain("Resumo da semana");
+    expect(email.html).toContain(">137<");
+    expect(email.html).toContain("1 livro concluído");
+  });
+});
+
 describe("estilo e capa", () => {
   it("cada grupo tem rótulo e chamada", () => {
     expect(estiloDoTipo("clube_lembrete_evento").grupo).toBe("Encontros");
     expect(estiloDoTipo("clube_meta_leitura").acao).toBe("Registrar progresso");
     expect(estiloDoTipo("desconhecido").grupo).toBe("NAMZU");
+    expect(estiloDoTipo("conquista").grupo).toBe("Conquistas");
+    expect(estiloDoTipo("streak_risco").grupo).toBe("Ofensiva");
   });
 
   it("só aceita capa https", () => {
