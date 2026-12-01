@@ -45,6 +45,9 @@ const Metas = carregarPagina(() => import("./pages/Metas"));
 const Historico = carregarPagina(() => import("./pages/Historico"));
 const Notificacoes = carregarPagina(() => import("./pages/Notificacoes"));
 const Configuracoes = carregarPagina(() => import("./pages/Configuracoes"));
+const ConfigurarNotificacoes = carregarPagina(() => import("./pages/configuracoes/ConfigurarNotificacoes"));
+const LembreteParaLer = carregarPagina(() => import("./pages/configuracoes/LembreteParaLer"));
+const LivrosParados = carregarPagina(() => import("./pages/configuracoes/LivrosParados"));
 const TermosDeUso = carregarPagina(() => import("./pages/TermosDeUso"));
 const CadastroManual = carregarPagina(() => import("./pages/CadastroManual"));
 const ObraDetalhe = carregarPagina(() => import("./pages/ObraDetalhe"));
@@ -143,6 +146,9 @@ const App = () => (
             <Route path="/historico" element={<ProtectedRoute><FeatureRoute flag="show_historico"><Historico /></FeatureRoute></ProtectedRoute>} />
             <Route path="/notificacoes" element={<ProtectedRoute><FeatureRoute flag="show_notificacoes"><Notificacoes /></FeatureRoute></ProtectedRoute>} />
             <Route path="/configuracoes" element={<ProtectedRoute><Configuracoes /></ProtectedRoute>} />
+            <Route path="/configuracoes/notificacoes" element={<ProtectedRoute><ConfigurarNotificacoes /></ProtectedRoute>} />
+            <Route path="/configuracoes/notificacoes/lembrete" element={<ProtectedRoute><LembreteParaLer /></ProtectedRoute>} />
+            <Route path="/configuracoes/notificacoes/livros-parados" element={<ProtectedRoute><LivrosParados /></ProtectedRoute>} />
             <Route path="/termos" element={<TermosDeUso />} />
             <Route path="/cadastro-manual" element={<ProtectedRoute><CadastroManual /></ProtectedRoute>} />
             <Route path="/obras/:id" element={<ProtectedRoute><ObraDetalhe /></ProtectedRoute>} />

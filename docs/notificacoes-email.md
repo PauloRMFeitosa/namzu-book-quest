@@ -1,4 +1,4 @@
-# Notificações por e-mail e lembretes
+# Notificações no celular, por e-mail e lembretes
 
 As notificações do app (sino) vão também para o e-mail da pessoa. Em **Configurações > Notificações** ela escolhe:
 
@@ -35,6 +35,30 @@ Todo dia às 10h07 de Brasília, o job `lembretes-leitura` roda `processar_lembr
 
 `processar_avisos_meta_clube()` (todo dia, job `avisos-meta-clube`) avisa quem ainda não atingiu a meta 2 dias antes do fim e, de novo, no último dia (`clube_metas_leitura.aviso_final_enviado_em`). O aviso do último dia só sai se o primeiro foi num dia anterior, para não repetir.
 
+## No celular (Web Push)
+
+- Em **Configurações > Notificações**, "Ligar neste aparelho" pede a permissão do navegador e inscreve o aparelho (`src/lib/notificacoesNoCelular.ts`). A inscrição fica em `push_subscriptions` (funções `registrar_push_inscricao` e `remover_push_inscricao`). "Enviar um teste" chama `testar_notificacao_no_celular`.
+- O service worker é `public/push-sw.js`, no escopo `/push/`: recebe o push mesmo sem controlar as páginas (o `/sw.js` continua sendo o kill-switch).
+- Android: Chrome direto. iPhone: só com o NAMZU na Tela de Início (iOS 16.4 ou mais novo); a tela explica como.
+- A cada minuto, o job `notificacoes-push` chama a Edge Function `enviar-notificacoes-push`, que pega `notificacoes_push_pendentes` (lida, com mais de 1 hora, grupo desligado ou sem aparelho viram `ignorado`) e envia. `notificacoes.push_situacao` guarda o resultado. Aparelho recusado (404/410) sai da lista.
+- Chaves VAPID: a própria função gerou o par na primeira execução e guardou no Vault (`push_vapid_publica`, `push_vapid_privada`, função `guardar_chaves_push`, que nunca troca um par existente). O app lê só a pública (`chave_publica_push`). Trocar as chaves invalida todos os aparelhos inscritos.
+- O que vai para o celular por grupo: `quer_push_do_grupo`. Padrões: tudo ligado no celular; no e-mail, conquistas e lembrete para ler começam desligados.
+
+## Lembrete para ler (diário)
+
+A cada 15 minutos, `processar_lembretes_diarios()` (job `lembretes-diarios`):
+
+- Vai para quem tem livro em andamento, o dia marcado (`lembrete_dias`), algum canal ligado (celular com aparelho inscrito ou e-mail) e ainda não bateu a meta do dia (`meta_tipo`: qualquer registro, minutos ou páginas). Um por dia, numa janela de 2 horas a partir do horário.
+- **Inteligente** (padrão): o horário é a hora em que a pessoa mais registrou leitura nos últimos 60 dias (`hora_habitual_de_leitura`, com pelo menos 3 registros); sem histórico, vale `lembrete_horario` (padrão 20h).
+- A mensagem (`mensagem_do_lembrete_diario`) é a primeira destas que não repete o assunto do dia anterior: ofensiva de 2 dias ou mais; livro a até 50 páginas do fim; meta do clube terminando em até 3 dias; uma citação guardada; meta do dia começada; frase de incentivo (muda a cada dia).
+- Notificação `lembrete_diario`, com `detalhes.motivo`.
+
+## Ofensiva em perigo e resumo da semana
+
+- `processar_ofensiva_em_perigo()` (job `ofensiva-em-perigo`, 21h30 de Brasília): quem leu ontem, ainda não leu hoje e tem aparelho inscrito recebe `streak_risco`. Não sai se o lembrete do dia já falou da ofensiva. Só no celular.
+- `processar_resumo_semanal()` (job `resumo-semanal`, segunda 9h07): páginas, minutos, dias com leitura, livros concluídos e ofensiva da semana anterior, com a comparação de páginas. Notificação `resumo_semanal` com os números em `detalhes`; só por e-mail, que mostra os números em quadros.
+- A ofensiva daqui conta os dias pelo horário de Brasília (`ofensiva_de_leitura`).
+
 ## Cancelar pelo e-mail
 
 O link "Não quero mais receber" abre `/emails/cancelar?u=<id>&t=<assinatura>` (`src/pages/CancelarEmails.tsx`), que chama a Edge Function `cancelar-emails`. A assinatura é um HMAC do id com a chave de serviço: ninguém desliga o e-mail de outra pessoa trocando o id. O e-mail também leva o cabeçalho `List-Unsubscribe` de um clique, que o Gmail e outros mostram ao lado do remetente.
@@ -57,6 +81,10 @@ where created_at > now() - interval '7 days' group by 1;
 Erros de envio aparecem nos logs da função `enviar-notificacoes-email`.
 
 ## Código
+
+- Migração `notificacoes_celular_e_lembretes`: colunas novas de `preferencias_notificacao` e de `notificacoes`, `quer_push_do_grupo`, chaves e inscrições, lembrete diário, ofensiva, resumo e os jobs `lembretes-diarios`, `ofensiva-em-perigo`, `resumo-semanal` e `notificacoes-push` (os jobs antigos da meta diária saíram).
+- `supabase/functions/enviar-notificacoes-push/` e `supabase/functions/_shared/pushDeNotificacoes.ts` (testes em `src/lib/pushDeNotificacoes.test.ts`).
+- Telas: `src/pages/configuracoes/ConfigurarNotificacoes.tsx`, `LembreteParaLer.tsx` e `LivrosParados.tsx`, com as peças em `src/components/configuracoes/`.
 
 - Migração `notificacoes_email`: tabela `preferencias_notificacao`, colunas `email_situacao` e `email_em`, funções `grupo_de_email_da_notificacao`, `quer_email_do_grupo`, `notificacoes_email_pendentes`, `desligar_email_de_notificacoes`, `processar_lembretes_leitura`, a nova `processar_avisos_meta_clube` e os jobs `notificacoes-email` e `lembretes-leitura`.
 - `supabase/functions/enviar-notificacoes-email/` e `supabase/functions/cancelar-emails/`.
