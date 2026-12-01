@@ -1,5 +1,7 @@
 -- Lembrete de leitura com a lista dos livros no e-mail (docs/notificacoes-email.md).
 --
+-- Aplicada no remoto em 01/12/2026 (versão 20261201104603).
+--
 -- 1. notificacoes.detalhes (jsonb): dados extras de uma notificação para o
 --    e-mail montar algo mais rico que o texto. Hoje só o lembrete de leitura
 --    usa: { "livros": [ { leitura_id, titulo, autor, capa_url, percentual,
