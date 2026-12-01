@@ -11,7 +11,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { autorizarAdminOuCron } from "../_shared/auth.ts";
-import { assinarCancelamento, linkDeCancelamento, montarEmail } from "../_shared/emailDeNotificacoes.ts";
+import { assinarCancelamento, linkDeCancelamento, montarEmail, type LivroDoLembrete } from "../_shared/emailDeNotificacoes.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -27,6 +27,7 @@ type Pendente = {
   titulo: string;
   mensagem: string | null;
   link_url: string | null;
+  detalhes: { livros?: LivroDoLembrete[] | null; total?: number | null } | null;
 };
 
 Deno.serve(async (req) => {

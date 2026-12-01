@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- **E-mail com a cara do NAMZU:** cabeçalho com a logo e o slogan, faixa com as cores da logo e cada notificação com ícone, grupo colorido e um link direto ("Ver encontro", "Registrar progresso"...). O lembrete de leitura vira uma lista dos livros com capa, autor, último percentual e dias sem registro (até 5 livros). Migração `lembrete_leitura_detalhes` (coluna `notificacoes.detalhes`).
 - **Notificações também por e-mail:** avisos, encontros, votações, metas e novidades dos clubes chegam também no e-mail, juntas numa mensagem só a cada 10 minutos, sem o que a pessoa já viu no app. Em Configurações, uma chave geral e uma por grupo (encontros, avisos, leitura do clube, conversas, novos membros e lembretes); o link do e-mail desliga tudo. Envio pelo Resend (funções `enviar-notificacoes-email` e `cancelar-emails`). Ver `docs/notificacoes-email.md`.
 - **Lembrete de leitura parada:** livro em andamento sem registro no período escolhido (diário, semanal, quinzenal ou mensal; padrão semanal) gera um lembrete com até 3 livros, todo dia às 10h. Configura em Configurações > Notificações.
 - **Último dia da meta do clube:** além do aviso de 2 dias antes, quem ainda não chegou na meta recebe um aviso no último dia.

@@ -27,7 +27,7 @@ Sem linha em `preferencias_notificacao`, valem os padrões. No app, todas as not
 Todo dia às 10h07 de Brasília, o job `lembretes-leitura` roda `processar_lembretes_leitura()`:
 
 - Para cada leitura em andamento, a data do último registro de progresso (sem registro, a do início da leitura).
-- Se passou do período escolhido sem registro, e a pessoa não recebeu lembrete no mesmo período, cria uma notificação `lembrete_leitura` com até 3 livros, os mais parados primeiro. Um livro só leva direto à página da leitura; vários, a Minhas leituras.
+- Se passou do período escolhido sem registro, e a pessoa não recebeu lembrete no mesmo período, cria uma notificação `lembrete_leitura`, os livros mais parados primeiro. O texto do app cita até 3; `notificacoes.detalhes` guarda até 5 com capa, autor, último percentual e dias sem registro, e o e-mail mostra essa lista. Um livro só leva direto à página da leitura; vários, a Minhas leituras.
 - A mensagem lembra que dá para abandonar o livro na página da leitura, para quem parou de vez.
 - `preferencias_notificacao.lembrete_leitura_em` guarda o último envio.
 
@@ -60,5 +60,6 @@ Erros de envio aparecem nos logs da função `enviar-notificacoes-email`.
 
 - Migração `notificacoes_email`: tabela `preferencias_notificacao`, colunas `email_situacao` e `email_em`, funções `grupo_de_email_da_notificacao`, `quer_email_do_grupo`, `notificacoes_email_pendentes`, `desligar_email_de_notificacoes`, `processar_lembretes_leitura`, a nova `processar_avisos_meta_clube` e os jobs `notificacoes-email` e `lembretes-leitura`.
 - `supabase/functions/enviar-notificacoes-email/` e `supabase/functions/cancelar-emails/`.
-- `supabase/functions/_shared/emailDeNotificacoes.ts`: texto do e-mail e assinatura do link (testes em `src/lib/emailDeNotificacoes.test.ts`).
+- Migração `lembrete_leitura_detalhes`: coluna `notificacoes.detalhes`, lembrete com a lista de livros e `notificacoes_email_pendentes` devolvendo os detalhes.
+- `supabase/functions/_shared/emailDeNotificacoes.ts`: visual do e-mail (cabeçalho com a logo `public/email/logo-namzu-96.png`, ícone e cor de cada grupo em `estiloDoTipo`, lista de livros do lembrete), e assinatura do link (testes em `src/lib/emailDeNotificacoes.test.ts`).
 - `src/lib/preferenciasNotificacao.ts`, `src/hooks/usePreferenciasNotificacao.ts` e `src/components/configuracoes/PreferenciasDeNotificacao.tsx`.

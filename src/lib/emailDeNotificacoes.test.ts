@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   assinarCancelamento,
   assuntoDoEmail,
+  capaParaEmail,
+  estiloDoTipo,
   conferirCancelamento,
   linkDeCancelamento,
   linkDoItem,
@@ -38,6 +40,63 @@ describe("montarEmail", () => {
     expect(linkDoItem("https://golpe.exemplo")).toBe("https://www.namzu.com.br/notificacoes");
     expect(linkDoItem("//golpe.exemplo")).toBe("https://www.namzu.com.br/notificacoes");
     expect(linkDoItem(null)).toBe("https://www.namzu.com.br/notificacoes");
+  });
+});
+
+describe("lembrete de leitura com a lista de livros", () => {
+  const lembreteLivros = {
+    tipo: "lembrete_leitura",
+    titulo: "Seus livros estão esperando",
+    mensagem: "Faz um tempo que você não registra.",
+    link_url: "/leituras",
+    detalhes: {
+      total: 7,
+      livros: [
+        { leitura_id: "l1", titulo: "Noites brancas", autor: "Dostoiévski, Fiódor", capa_url: "http://books.google.com/x?id=1&edge=curl&img=1", percentual: 30, dias: 181 },
+        { leitura_id: "l2", titulo: "Sem capa", autor: null, capa_url: null, percentual: null, dias: 1 },
+      ],
+    },
+  };
+
+  it("mostra capa, autor, percentual e dias de cada livro", () => {
+    const email = montarEmail({ nome: "Paullo", itens: [lembreteLivros], linkCancelar: "https://x/c" });
+    expect(email.html).toContain("Seus livros estão esperando");
+    expect(email.html).toContain("https://books.google.com/x?id=1&amp;img=1");
+    expect(email.html).toContain("Fiódor Dostoiévski");
+    expect(email.html).toContain("30%");
+    expect(email.html).toContain("Sem registro há 181 dias");
+    expect(email.html).toContain("Sem registro há 1 dia<");
+    expect(email.html).toContain("Sem progresso registrado");
+    expect(email.html).toContain("https://www.namzu.com.br/leituras/l1");
+    expect(email.html).toContain("E mais 5 livros");
+    expect(email.texto).toContain("- Noites brancas (30%), sem registro há 181 dias: https://www.namzu.com.br/leituras/l1");
+  });
+
+  it("sem detalhes (notificação antiga), cai no item comum", () => {
+    const email = montarEmail({ nome: null, itens: [{ ...lembreteLivros, detalhes: null }], linkCancelar: "https://x/c" });
+    expect(email.html).toContain("Faz um tempo que você não registra.");
+    expect(email.html).not.toContain("Sem registro há");
+  });
+
+  it("junto com outras notificações, entra como um bloco do e-mail", () => {
+    const email = montarEmail({ nome: null, itens: [{ ...aviso, tipo: "clube_aviso" }, lembreteLivros], linkCancelar: "https://x/c" });
+    expect(email.assunto).toBe("2 novidades no NAMZU");
+    expect(email.html).toContain("Avisos do clube");
+    expect(email.html).toContain("Noites brancas");
+  });
+});
+
+describe("estilo e capa", () => {
+  it("cada grupo tem rótulo e chamada", () => {
+    expect(estiloDoTipo("clube_lembrete_evento").grupo).toBe("Encontros");
+    expect(estiloDoTipo("clube_meta_leitura").acao).toBe("Registrar progresso");
+    expect(estiloDoTipo("desconhecido").grupo).toBe("NAMZU");
+  });
+
+  it("só aceita capa https", () => {
+    expect(capaParaEmail("javascript:alert(1)")).toBeNull();
+    expect(capaParaEmail("/capas/x.jpg")).toBeNull();
+    expect(capaParaEmail("http://a.com/x.jpg")).toBe("https://a.com/x.jpg");
   });
 });
 
