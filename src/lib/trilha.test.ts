@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtrarAcervo, metasSemanaisDaObra, resumoDasMetas, validarNovaObra } from "./trilha";
+import { autoresDaObra, filtrarAcervo, metasSemanaisDaObra, resumoDasMetas, validarNovaObra } from "./trilha";
 
 const base = { obraId: "o1", inicio: "", fim: "", criarMetasSemanais: false };
 
@@ -59,5 +59,35 @@ describe("filtrarAcervo", () => {
     expect(filtrarAcervo(acervo, "É RIO").map((l) => l.titulo)).toEqual(["Tudo é Rio"]);
     expect(filtrarAcervo(acervo, "clarice").map((l) => l.titulo)).toEqual(["Água Viva"]);
     expect(filtrarAcervo(acervo, "xyz")).toEqual([]);
+  });
+});
+
+describe("autoresDaObra", () => {
+  it("segue a ordem do cadastro", () => {
+    expect(
+      autoresDaObra([
+        { ordem: 2, autores: { id: "b", nome_completo: "Leandro Karnal" } },
+        { ordem: 1, autores: { id: "a", nome_completo: "Gustavo Arns" } },
+      ]),
+    ).toEqual([
+      { id: "a", nome: "Gustavo Arns" },
+      { id: "b", nome: "Leandro Karnal" },
+    ]);
+  });
+
+  it("descarta vínculo sem autor e não repete o mesmo autor", () => {
+    expect(
+      autoresDaObra([
+        { ordem: 1, autores: null },
+        { ordem: 1, autores: { id: "a", nome_completo: "Liev Tolstói" } },
+        { ordem: 2, autores: { id: "a", nome_completo: "Liev Tolstói" } },
+        { ordem: 3, autores: { id: "c", nome_completo: "  " } },
+      ]),
+    ).toEqual([{ id: "a", nome: "Liev Tolstói" }]);
+  });
+
+  it("devolve lista vazia quando a obra não tem autor", () => {
+    expect(autoresDaObra(null)).toEqual([]);
+    expect(autoresDaObra([])).toEqual([]);
   });
 });

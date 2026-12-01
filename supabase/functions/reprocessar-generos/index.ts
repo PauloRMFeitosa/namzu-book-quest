@@ -4,6 +4,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { autorizarAdminOuCron } from "../_shared/auth.ts";
+import { registrarConsultaGoogleBooks } from "../_shared/consumoGoogleBooks.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -159,6 +160,7 @@ async function fetchGoogleByIsbn(isbn: string): Promise<EnrichData | null> {
   const url = `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}${keyParam}`;
   try {
     const res = await fetch(url);
+    await registrarConsultaGoogleBooks();
     if (!res.ok) return null;
     const data = await res.json();
     const item = data?.items?.[0];

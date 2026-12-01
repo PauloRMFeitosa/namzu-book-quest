@@ -3,6 +3,7 @@
 // NÃO escreve em banco.
 
 import { normalizeGenres } from "../_shared/generos.ts";
+import { registrarConsultaGoogleBooks } from "../_shared/consumoGoogleBooks.ts";
 
 
 const corsHeaders = {
@@ -72,6 +73,7 @@ async function searchGoogle(params: any): Promise<BookResult[]> {
   const keyParam = key ? `&key=${encodeURIComponent(key)}` : "";
   const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=10${keyParam}`;
   const res = await fetch(url).catch(() => null);
+  registrarConsultaGoogleBooks();
   if (!res) return [];
   if (!res.ok) {
     const txt = await res.text().catch(() => "");

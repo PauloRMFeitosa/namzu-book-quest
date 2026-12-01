@@ -33,6 +33,7 @@ import {
   type MetaLeitura,
 } from "@/lib/cronograma";
 import { cn } from "@/lib/utils";
+import { AutoresDaObra } from "@/components/clubes/shared/AutoresDaObra";
 import { supabase } from "@/integrations/supabase/client";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
@@ -366,6 +367,11 @@ const TrilhaCard = ({
               >
                 {trilha.obra?.titulo_original ?? "Obra"}
               </h3>
+              <AutoresDaObra
+                autores={trilha.obra?.autores ?? []}
+                ano={trilha.obra?.ano_primeira_publicacao}
+                className="mt-0.5"
+              />
             </div>
             {concluido && <CheckCircle2 className="w-5 h-5 text-success flex-shrink-0" />}
           </div>
