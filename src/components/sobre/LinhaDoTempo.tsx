@@ -21,6 +21,15 @@ const Passo = ({ passo, n, ultimo }: { passo: (typeof PASSOS_DA_HISTORIA)[number
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{passo.ano}</p>
         <h3 className="font-display font-bold text-lg leading-tight mt-0.5">{passo.titulo}</h3>
         <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{passo.texto}</p>
+        <img
+          src={passo.imagem}
+          alt={passo.alt}
+          loading="lazy"
+          decoding="async"
+          width={720}
+          height={480}
+          className="mt-3 w-full max-w-sm aspect-[3/2] object-cover rounded-2xl shadow-soft bg-muted"
+        />
       </div>
     </li>
   );

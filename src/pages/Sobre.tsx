@@ -9,6 +9,7 @@ import { NomeCuneiforme } from "@/components/sobre/NomeCuneiforme";
 import { LinhaDoTempo } from "@/components/sobre/LinhaDoTempo";
 import { useAuth } from "@/hooks/useAuth";
 import {
+  FOTO_ABERTURA,
   IMAGEM_STORIES,
   INSTAGRAM,
   LINK_INSTAGRAM,
@@ -73,6 +74,13 @@ const Sobre = () => {
           <p className="text-muted-foreground text-base sm:text-lg mt-4 leading-relaxed">
             O NAMZU nasceu da mesma vontade: que o que a gente lê, conversa e aprende com um livro continue vivo.
           </p>
+          <img
+            src={FOTO_ABERTURA.src}
+            alt={FOTO_ABERTURA.alt}
+            width={1280}
+            height={853}
+            className="mt-6 w-full aspect-[3/2] object-cover rounded-3xl shadow-elevated bg-muted"
+          />
         </section>
 
         <NomeCuneiforme />
