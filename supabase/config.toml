@@ -60,3 +60,6 @@ verify_jwt = false
 
 [functions.importar-acervo]
 verify_jwt = false
+
+[functions.reprocessar-catalogo]
+verify_jwt = false

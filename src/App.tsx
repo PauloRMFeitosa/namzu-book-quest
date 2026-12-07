@@ -58,6 +58,8 @@ const PaginaPublicaClube = carregarPagina(() => import("./pages/clubes/PaginaPub
 const CancelarEmails = carregarPagina(() => import("./pages/CancelarEmails"));
 const EditarPlano = carregarPagina(() => import("./pages/admin/EditarPlano"));
 const NovaCargaAcervo = carregarPagina(() => import("./pages/admin/NovaCargaAcervo"));
+const NovoReprocessamento = carregarPagina(() => import("./pages/admin/NovoReprocessamento"));
+const DetalheReprocessamento = carregarPagina(() => import("./pages/admin/DetalheReprocessamento"));
 const Leitores = carregarPagina(() => import("./pages/Leitores"));
 const Citacoes = carregarPagina(() => import("./pages/Citacoes"));
 const PerfilPublico = carregarPagina(() => import("./pages/PerfilPublico"));
@@ -160,6 +162,8 @@ const App = () => (
             <Route path="/admin/planos/novo" element={<ProtectedRoute semLayout><AdminRoute><EditarPlano /></AdminRoute></ProtectedRoute>} />
             <Route path="/admin/planos/:id" element={<ProtectedRoute semLayout><AdminRoute><EditarPlano /></AdminRoute></ProtectedRoute>} />
             <Route path="/admin/importacao/nova" element={<ProtectedRoute semLayout><AdminRoute><NovaCargaAcervo /></AdminRoute></ProtectedRoute>} />
+            <Route path="/admin/reprocessamento/novo" element={<ProtectedRoute semLayout><AdminRoute><NovoReprocessamento /></AdminRoute></ProtectedRoute>} />
+            <Route path="/admin/reprocessamento/:id" element={<ProtectedRoute semLayout><AdminRoute><DetalheReprocessamento /></AdminRoute></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           )}
