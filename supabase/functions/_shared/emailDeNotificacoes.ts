@@ -77,6 +77,8 @@ export function estiloDoTipo(tipo: string | null | undefined): Estilo {
       return { grupo: "Encontros", icone: "🗳️", cor: COR.laranja, acao: "Votar na data" };
     case "clube_aviso":
       return { grupo: "Avisos do clube", icone: "📣", cor: COR.azul, acao: "Ler aviso" };
+    case "clube_edicao_convite":
+      return { grupo: "Avisos do clube", icone: "🗓️", cor: COR.azul, acao: "Responder ao convite" };
     case "clube_novo_livro_trilha":
       return { grupo: "Leitura do clube", icone: "📖", cor: COR.verde, acao: "Ver a trilha" };
     case "clube_meta_leitura":

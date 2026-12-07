@@ -206,7 +206,8 @@ O que já existe e será reaproveitado: aba "Área do curador" com estatísticas
 - [ ] Plano gratuito com limite (referência de mercado: 1 clube, até 30 membros) e plano Organizador pago. Preço definido com os dados do piloto; a referência do concorrente é R$ 19,90/mês.
   - [x] Cadastro dos planos no Admin (preço, limites e recursos) e plano de cada organizador, definido à mão. Adiantado em 27/11/2026 a pedido do Paulo, sem aplicar limite e sem cobrança (`docs/planos.md`).
   - [x] Aplicar os limites de clubes, membros e co-curadores, com o plano Lançamento (sem limites) como padrão enquanto não há cobrança. Feito em 27/11/2026.
-  - [ ] Aplicar os recursos de cada plano e o limite de usos de IA.
+  - [x] Edições do clube (períodos com membros, trilha e encontros próprios), como recurso do plano Profissional e primeiro recurso que bloqueia. Adiantado em 07/12/2026 a pedido do Paulo (`docs/edicoes.md`).
+  - [ ] Aplicar os demais recursos de cada plano e o limite de usos de IA.
 - [ ] Testar duas receitas além da assinatura, porque a assinatura sozinha rende pouco (ver `docs/tamanho-mercado-2026-11.md`): taxa sobre a mensalidade dos clubes pagos e plano institucional para escolas e bibliotecas.
 - [ ] Clube pago: organizador cobra mensalidade dos membros com PIX e cartão recorrentes, recebendo direto. Escolher provedor de pagamento na fase; avaliar taxa, PIX recorrente e repasse.
 - [ ] Decidir o destino das tabelas `pagamentos`, `creator_assinaturas` e `creator_assinantes`: adotar com RLS ou substituir.

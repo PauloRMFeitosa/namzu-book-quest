@@ -32,7 +32,11 @@ export type EventoProduto =
   | "imagem_compartilhada"
   | "leitura_removida"
   | "leitura_abandonada"
-  | "leitura_retomada";
+  | "leitura_retomada"
+  | "edicao_criada"
+  | "edicao_convites_enviados"
+  | "edicao_convite_respondido"
+  | "edicao_iniciada";
 
 type ValorProp = string | number | boolean | null;
 

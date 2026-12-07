@@ -1,3 +1,4 @@
+import { DA_EDICAO_ATUAL } from "@/lib/edicoes";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PapelDeMembro } from "@/lib/papeis";
 import { supabase } from "@/integrations/supabase/client";
@@ -126,10 +127,12 @@ export const useClubeMembership = (clubeId: string | undefined) => {
 };
 
 async function sincronizarLivrosClube(userId: string, clubeId: string) {
+  // Só os livros da edição em andamento vão para a estante de quem entra.
   const { data: trilhas } = await supabase
     .from("clube_trilhas")
-    .select("obra_id")
-    .eq("clube_id", clubeId);
+    .select(`obra_id, ${DA_EDICAO_ATUAL.embutir}` as "obra_id")
+    .eq("clube_id", clubeId)
+    .eq(DA_EDICAO_ATUAL.coluna, DA_EDICAO_ATUAL.valor);
   const obraIds = Array.from(new Set((trilhas ?? []).map((t: any) => t.obra_id)));
   if (!obraIds.length) return;
 

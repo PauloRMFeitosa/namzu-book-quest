@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { BookOpen, CalendarDays, Globe, Image as ImageIcon, LayoutDashboard, Megaphone, Settings, UserPlus, Users } from "lucide-react";
+import { BookOpen, CalendarDays, CalendarRange, Globe, Image as ImageIcon, LayoutDashboard, Megaphone, Settings, UserPlus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CarregandoCriacao } from "@/components/criacao/CarregandoCriacao";
@@ -9,6 +9,7 @@ import { EventosTab } from "@/components/clubes/eventos/EventosTab";
 import { TrilhaGestao } from "@/components/clubes/gestao/TrilhaGestao";
 import { MembrosTab } from "@/components/clubes/membros/MembrosTab";
 import { ComunicacaoDoPainel } from "@/components/clubes/painel-organizador/ComunicacaoDoPainel";
+import { EdicoesDoPainel } from "@/components/clubes/painel-organizador/EdicoesDoPainel";
 import { ConfiguracoesDoPainel } from "@/components/clubes/painel-organizador/ConfiguracoesDoPainel";
 import { CompartilharTrilha } from "@/components/clubes/shared/CompartilharDoClube";
 import { PrimeirosPassos } from "@/components/clubes/painel-organizador/PrimeirosPassos";
@@ -39,6 +40,7 @@ const SECOES = [
   { chave: "membros", rotulo: "Membros", descricao: "Quem faz parte, pedidos de entrada, papéis e convite.", icone: Users },
   { chave: "leitura", rotulo: "Leitura", descricao: "Trilha de livros, cronograma e metas.", icone: BookOpen },
   { chave: "encontros", rotulo: "Encontros", descricao: "Agenda, respostas, presença, atas e votação de data.", icone: CalendarDays },
+  { chave: "edicoes", rotulo: "Edições", descricao: "Períodos do clube: a edição atual, a próxima e as anteriores.", icone: CalendarRange },
   { chave: "comunicacao", rotulo: "Comunicação", descricao: "Avisos para todos os membros.", icone: Megaphone },
   { chave: "pagina", rotulo: "Página pública", descricao: "Endereço do clube e página aberta para divulgar.", icone: Globe },
   { chave: "configuracoes", rotulo: "Configurações do clube", descricao: "Dados do clube e quem ajuda a organizar.", icone: Settings },
@@ -230,6 +232,8 @@ const PainelOrganizador = () => {
           <EventosTab clubeId={clube.id} curadorId={clube.curador_id} isMembro nomeClube={clube.nome} />
         </div>
       )}
+
+      {atual.chave === "edicoes" && <EdicoesDoPainel clubeId={clube.id} nomeClube={clube.nome} />}
 
       {atual.chave === "comunicacao" && <ComunicacaoDoPainel clubeId={clube.id} nomeClube={clube.nome} />}
 

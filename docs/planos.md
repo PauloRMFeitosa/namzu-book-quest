@@ -5,7 +5,8 @@ Cadastro dos planos que o organizador de clube pode ter: preço, limites e recur
 ## Situação atual
 
 - **Valem no app** os três limites de quantidade: clubes por organizador, membros por clube e co-curadores por clube. O banco recusa o que passa do limite.
-- **Ainda não valem** os recursos de cada plano nem o limite de usos de IA: todo clube usa tudo.
+- **Vale** o recurso "Edições do clube" (`edicoes`): só o plano que tem o recurso cria e gere edições (`docs/edicoes.md`). Está no plano Profissional.
+- **Ainda não valem** os outros recursos nem o limite de usos de IA: todo clube usa o restante.
 - **Não há cobrança.** O plano de cada organizador é definido à mão pelo admin.
 - Enquanto a cobrança não é ativada, o plano padrão é o **Lançamento**: grátis, com todos os recursos e sem limites. Assim ninguém é bloqueado. Para limitar alguém (por exemplo, para testar), atribua outro plano à pessoa em Admin > Planos.
 

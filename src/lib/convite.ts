@@ -36,6 +36,13 @@ export function linkDoClube(clubeId: string, aba?: string, origem?: string): str
   return `${baseDoApp(origem)}/clubes/${clubeId}${aba ? `?tab=${aba}` : ""}`;
 }
 
+/** Página em que o membro confirma se continua na próxima edição do clube. */
+export const caminhoDoConviteDeEdicao = (clubeId: string) => `/clubes/${clubeId}/edicoes/convite`;
+
+export function linkDoConviteDeEdicao(clubeId: string, origem?: string): string {
+  return `${baseDoApp(origem)}${caminhoDoConviteDeEdicao(clubeId)}`;
+}
+
 function baseDoApp(origem?: string): string {
   const atual = origem ?? (typeof window !== "undefined" ? window.location.origin : "");
   return /(^|\.)namzu\.com\.br$/i.test(hostDe(atual)) ? "https://www.namzu.com.br" : atual;
