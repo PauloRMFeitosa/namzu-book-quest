@@ -202,7 +202,7 @@ export const camposDoAchado = (a: Achado): Campo[] => CAMPOS.filter((c) => a[c] 
 
 // ── Texto ──
 
-const semAcento = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const semAcento = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const soLetras = (t: string) => semAcento(t).replace(/[^a-z0-9]+/g, " ").trim();
 const ARTIGO_INICIAL = /^(o|a|os|as|um|uma|the|an) /;
 const semArtigo = (t: string) => t.replace(ARTIGO_INICIAL, "");

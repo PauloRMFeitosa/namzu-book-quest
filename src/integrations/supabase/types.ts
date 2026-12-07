@@ -14,6 +14,180 @@ export type Database = {
   }
   public: {
     Tables: {
+      acervo_candidatos: {
+        Row: {
+          ano_original: number | null
+          autor: string | null
+          carga_id: string | null
+          consultado_em: string | null
+          criado_em: string
+          isbn13: string
+          leituras: number
+          motivo: string | null
+          obra_id: string | null
+          ol_work: string | null
+          prioridade: number
+          status: string
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          ano_original?: number | null
+          autor?: string | null
+          carga_id?: string | null
+          consultado_em?: string | null
+          criado_em?: string
+          isbn13: string
+          leituras?: number
+          motivo?: string | null
+          obra_id?: string | null
+          ol_work?: string | null
+          prioridade?: number
+          status?: string
+          titulo: string
+        }
+        Update: {
+          ano_original?: number | null
+          autor?: string | null
+          carga_id?: string | null
+          consultado_em?: string | null
+          criado_em?: string
+          isbn13?: string
+          leituras?: number
+          motivo?: string | null
+          obra_id?: string | null
+          ol_work?: string | null
+          prioridade?: number
+          status?: string
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acervo_candidatos_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "acervo_cargas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acervo_candidatos_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "admin_acervo_cargas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acervo_candidatos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acervo_candidatos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acervo_candidatos_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acervo_cargas: {
+        Row: {
+          autor: string | null
+          com_edicao_brasileira: number
+          criado_em: string
+          criado_por: string | null
+          editora: string | null
+          encontrados: number
+          enfileirados: number
+          genero: string | null
+          id: string
+          ja_no_catalogo: number
+        }
+        ComputedFields: never
+        Insert: {
+          autor?: string | null
+          com_edicao_brasileira?: number
+          criado_em?: string
+          criado_por?: string | null
+          editora?: string | null
+          encontrados?: number
+          enfileirados?: number
+          genero?: string | null
+          id?: string
+          ja_no_catalogo?: number
+        }
+        Update: {
+          autor?: string | null
+          com_edicao_brasileira?: number
+          criado_em?: string
+          criado_por?: string | null
+          editora?: string | null
+          encontrados?: number
+          enfileirados?: number
+          genero?: string | null
+          id?: string
+          ja_no_catalogo?: number
+        }
+        Relationships: []
+      }
+      acervo_importacao_execucoes: {
+        Row: {
+          candidatos_novos: number
+          consultas: number
+          dia: string
+          erros: number
+          id: number
+          importados: number
+          incompletos: number
+          iniciado_em: string
+          ja_existentes: number
+          nao_encontrados: number
+          orcamento: number
+          parou_por: string | null
+          terminado_em: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          candidatos_novos?: number
+          consultas?: number
+          dia: string
+          erros?: number
+          id?: number
+          importados?: number
+          incompletos?: number
+          iniciado_em?: string
+          ja_existentes?: number
+          nao_encontrados?: number
+          orcamento?: number
+          parou_por?: string | null
+          terminado_em?: string | null
+        }
+        Update: {
+          candidatos_novos?: number
+          consultas?: number
+          dia?: string
+          erros?: number
+          id?: number
+          importados?: number
+          incompletos?: number
+          iniciado_em?: string
+          ja_existentes?: number
+          nao_encontrados?: number
+          orcamento?: number
+          parou_por?: string | null
+          terminado_em?: string | null
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
@@ -136,6 +310,13 @@ export type Database = {
           url_wikidata?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "autores_candidatos_wikidata_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
+            referencedRelation: "admin_autores"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "autores_candidatos_wikidata_autor_id_fkey"
             columns: ["autor_id"]
@@ -614,6 +795,20 @@ export type Database = {
             foreignKeyName: "clube_posts_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_posts_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_posts_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -664,6 +859,20 @@ export type Database = {
             columns: ["clube_id"]
             isOneToOne: false
             referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_progresso_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_progresso_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -822,6 +1031,20 @@ export type Database = {
             columns: ["clube_id"]
             isOneToOne: false
             referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_trilhas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_trilhas_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -1318,6 +1541,20 @@ export type Database = {
             foreignKeyName: "edicoes_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edicoes_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "edicoes_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -1744,6 +1981,28 @@ export type Database = {
           nome?: string
           slug?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      google_books_consumo: {
+        Row: {
+          atualizado_em: string
+          consultas: number
+          consultas_importacao: number
+          dia: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          consultas?: number
+          consultas_importacao?: number
+          dia: string
+        }
+        Update: {
+          atualizado_em?: string
+          consultas?: number
+          consultas_importacao?: number
+          dia?: string
         }
         Relationships: []
       }
@@ -2257,6 +2516,20 @@ export type Database = {
             foreignKeyName: "leitura_resenha_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leitura_resenha_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leitura_resenha_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -2688,7 +2961,28 @@ export type Database = {
             foreignKeyName: "obra_autores_autor_id_fkey"
             columns: ["autor_id"]
             isOneToOne: false
+            referencedRelation: "admin_autores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_autores_autor_id_fkey"
+            columns: ["autor_id"]
+            isOneToOne: false
             referencedRelation: "autores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_autores_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obra_autores_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -2732,6 +3026,20 @@ export type Database = {
             foreignKeyName: "fk_obra_generos_obra"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_obra_generos_obra"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fk_obra_generos_obra"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -2743,6 +3051,7 @@ export type Database = {
           capa_padrao_url: string | null
           created_at: string | null
           id: string
+          idioma_conferido_em: string | null
           idioma_original: string
           metadata_checked_at: string | null
           metadata_score: number | null
@@ -2759,6 +3068,7 @@ export type Database = {
           capa_padrao_url?: string | null
           created_at?: string | null
           id?: string
+          idioma_conferido_em?: string | null
           idioma_original?: string
           metadata_checked_at?: string | null
           metadata_score?: number | null
@@ -2774,6 +3084,7 @@ export type Database = {
           capa_padrao_url?: string | null
           created_at?: string | null
           id?: string
+          idioma_conferido_em?: string | null
           idioma_original?: string
           metadata_checked_at?: string | null
           metadata_score?: number | null
@@ -2831,6 +3142,20 @@ export type Database = {
           url_wikidata?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "obras_candidatos_wikidata_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_candidatos_wikidata_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "obras_candidatos_wikidata_obra_id_fkey"
             columns: ["obra_id"]
@@ -2925,7 +3250,35 @@ export type Database = {
             foreignKeyName: "obras_duplicadas_obra_a_id_fkey"
             columns: ["obra_a_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_a_id_fkey"
+            columns: ["obra_a_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_a_id_fkey"
+            columns: ["obra_a_id"]
+            isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_b_id_fkey"
+            columns: ["obra_b_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_b_id_fkey"
+            columns: ["obra_b_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -2939,7 +3292,35 @@ export type Database = {
             foreignKeyName: "obras_duplicadas_obra_maior_id_fkey"
             columns: ["obra_maior_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_maior_id_fkey"
+            columns: ["obra_maior_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_maior_id_fkey"
+            columns: ["obra_maior_id"]
+            isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_mantida_id_fkey"
+            columns: ["obra_mantida_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_mantida_id_fkey"
+            columns: ["obra_mantida_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -2953,7 +3334,35 @@ export type Database = {
             foreignKeyName: "obras_duplicadas_obra_menor_id_fkey"
             columns: ["obra_menor_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_menor_id_fkey"
+            columns: ["obra_menor_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_menor_id_fkey"
+            columns: ["obra_menor_id"]
+            isOneToOne: false
             referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_removida_id_fkey"
+            columns: ["obra_removida_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "obras_duplicadas_obra_removida_id_fkey"
+            columns: ["obra_removida_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -3452,6 +3861,134 @@ export type Database = {
           },
         ]
       }
+      reprocessamento_execucoes: {
+        Row: {
+          atualizado_em: string
+          criado_em: string
+          criado_por: string | null
+          faixas: string[]
+          fontes: string[]
+          id: string
+          lacunas: string[]
+          motivo_pausa: string | null
+          origem: string
+          status: string
+          terminado_em: string | null
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          criado_em?: string
+          criado_por?: string | null
+          faixas?: string[]
+          fontes: string[]
+          id?: string
+          lacunas: string[]
+          motivo_pausa?: string | null
+          origem?: string
+          status?: string
+          terminado_em?: string | null
+          total?: number
+        }
+        Update: {
+          atualizado_em?: string
+          criado_em?: string
+          criado_por?: string | null
+          faixas?: string[]
+          fontes?: string[]
+          id?: string
+          lacunas?: string[]
+          motivo_pausa?: string | null
+          origem?: string
+          status?: string
+          terminado_em?: string | null
+          total?: number
+        }
+        Relationships: []
+      }
+      reprocessamento_itens: {
+        Row: {
+          consultou: string[]
+          execucao_id: string
+          faltava: string[]
+          nota_antes: number | null
+          nota_depois: number | null
+          obra_id: string
+          observacao: string | null
+          pego_em: string | null
+          preencheu: NonNullable<Json>
+          processado_em: string | null
+          status: string
+          titulo: string
+        }
+        ComputedFields: never
+        Insert: {
+          consultou?: string[]
+          execucao_id: string
+          faltava?: string[]
+          nota_antes?: number | null
+          nota_depois?: number | null
+          obra_id: string
+          observacao?: string | null
+          pego_em?: string | null
+          preencheu?: NonNullable<Json>
+          processado_em?: string | null
+          status?: string
+          titulo: string
+        }
+        Update: {
+          consultou?: string[]
+          execucao_id?: string
+          faltava?: string[]
+          nota_antes?: number | null
+          nota_depois?: number | null
+          obra_id?: string
+          observacao?: string | null
+          pego_em?: string | null
+          preencheu?: NonNullable<Json>
+          processado_em?: string | null
+          status?: string
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reprocessamento_itens_execucao_id_fkey"
+            columns: ["execucao_id"]
+            isOneToOne: false
+            referencedRelation: "admin_reprocessamento_execucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reprocessamento_itens_execucao_id_fkey"
+            columns: ["execucao_id"]
+            isOneToOne: false
+            referencedRelation: "reprocessamento_execucoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reprocessamento_itens_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reprocessamento_itens_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reprocessamento_itens_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "obras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reputacao_logs: {
         Row: {
           created_at: string | null
@@ -3751,6 +4288,20 @@ export type Database = {
             foreignKeyName: "usuario_livros_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -3794,6 +4345,163 @@ export type Database = {
       }
     }
     Views: {
+      admin_acervo_cargas: {
+        Row: {
+          autor: string | null
+          com_edicao_brasileira: number | null
+          criado_em: string | null
+          editora: string | null
+          encontrados: number | null
+          enfileirados: number | null
+          erros: number | null
+          genero: string | null
+          id: string | null
+          importados: number | null
+          ja_existentes: number | null
+          ja_no_catalogo: number | null
+          pendentes: number | null
+          recusados: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      admin_autores: {
+        Row: {
+          data_falecimento: string | null
+          data_nascimento: string | null
+          descricao: string | null
+          foto_url: string | null
+          id: string | null
+          nacionalidade: string | null
+          nome_completo: string | null
+          nome_ordenacao: string | null
+          qtd_obras: number | null
+          status_conciliacao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          data_falecimento?: string | null
+          data_nascimento?: string | null
+          descricao?: string | null
+          foto_url?: string | null
+          id?: string | null
+          nacionalidade?: string | null
+          nome_completo?: string | null
+          nome_ordenacao?: string | null
+          qtd_obras?: never
+          status_conciliacao?: string | null
+        }
+        Update: {
+          data_falecimento?: string | null
+          data_nascimento?: string | null
+          descricao?: string | null
+          foto_url?: string | null
+          id?: string | null
+          nacionalidade?: string | null
+          nome_completo?: string | null
+          nome_ordenacao?: string | null
+          qtd_obras?: never
+          status_conciliacao?: string | null
+        }
+        Relationships: []
+      }
+      admin_obras: {
+        Row: {
+          ano_primeira_publicacao: number | null
+          autor_ordenacao: string | null
+          autor_principal: string | null
+          capa_padrao_url: string | null
+          created_at: string | null
+          id: string | null
+          idioma_original: string | null
+          metadata_source: string | null
+          qtd_edicoes: number | null
+          titulo_ordenacao: string | null
+          titulo_original: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      admin_obras_qualidade: {
+        Row: {
+          autor_principal: string | null
+          capa_padrao_url: string | null
+          created_at: string | null
+          faixa: string | null
+          id: string | null
+          idioma_conferido: boolean | null
+          metadata_checked_at: string | null
+          metadata_source: string | null
+          nota: number | null
+          tem_ano: boolean | null
+          tem_autor: boolean | null
+          tem_capa: boolean | null
+          tem_genero: boolean | null
+          tem_idioma: boolean | null
+          tem_isbn: boolean | null
+          tem_paginas: boolean | null
+          tem_sinopse: boolean | null
+          tem_titulo: boolean | null
+          titulo_original: string | null
+          reprocessamento_faltas: string[] | null
+        }
+        ComputedFields: "reprocessamento_faltas"
+        Relationships: []
+      }
+      admin_reprocessamento_execucoes: {
+        Row: {
+          anos_preenchidos: number | null
+          atualizado_em: string | null
+          autores_preenchidos: number | null
+          capas_preenchidas: number | null
+          criado_em: string | null
+          erros: number | null
+          faixas: string[] | null
+          fontes: string[] | null
+          generos_preenchidos: number | null
+          id: string | null
+          idiomas_corrigidos: number | null
+          isbns_preenchidos: number | null
+          lacunas: string[] | null
+          melhoraram: number | null
+          motivo_pausa: string | null
+          origem: string | null
+          paginas_preenchidas: number | null
+          pendentes: number | null
+          sem_mudanca: number | null
+          sinopses_preenchidas: number | null
+          status: string | null
+          terminado_em: string | null
+          total: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      admin_saude_catalogo: {
+        Row: {
+          bom: number | null
+          excelente: number | null
+          idioma_nao_conferido: number | null
+          nota_media: number | null
+          origem_google: number | null
+          origem_manual: number | null
+          origem_open_library: number | null
+          origem_wikipedia: number | null
+          regular: number | null
+          ruim: number | null
+          sem_ano: number | null
+          sem_autor: number | null
+          sem_capa: number | null
+          sem_genero: number | null
+          sem_idioma: number | null
+          sem_isbn: number | null
+          sem_paginas: number | null
+          sem_sinopse: number | null
+          total: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       pendencias_avaliacao_home: {
         Row: {
           avaliacao_criada_em: string | null
@@ -3830,6 +4538,20 @@ export type Database = {
             columns: ["usuario_livro_id"]
             isOneToOne: true
             referencedRelation: "vw_ultimos_lidos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
             referencedColumns: ["id"]
           },
           {
@@ -3970,6 +4692,20 @@ export type Database = {
             foreignKeyName: "usuario_livros_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -4002,6 +4738,20 @@ export type Database = {
             foreignKeyName: "usuario_livros_obra_id_fkey"
             columns: ["obra_id"]
             isOneToOne: false
+            referencedRelation: "admin_obras"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
+            referencedRelation: "admin_obras_qualidade"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "usuario_livros_obra_id_fkey"
+            columns: ["obra_id"]
+            isOneToOne: false
             referencedRelation: "obras"
             referencedColumns: ["id"]
           },
@@ -4010,9 +4760,31 @@ export type Database = {
     }
     Functions: {
       aceitar_termos: { Args: Record<PropertyKey, never>; Returns: undefined }
+      admin_criar_reprocessamento: {
+        Args: {
+          p_faixas: string[]
+          p_fontes: string[]
+          p_lacunas: string[]
+          p_pular_recentes?: boolean
+        }
+        Returns: string
+      }
+      admin_mudar_reprocessamento: {
+        Args: { p_acao: string; p_id: string }
+        Returns: string
+      }
       admin_painel: { Args: { p_dias?: number }; Returns: Json }
       admin_planos_organizadores: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_previa_reprocessamento: {
+        Args: {
+          p_faixas: string[]
+          p_fontes: string[]
+          p_lacunas: string[]
+          p_pular_recentes?: boolean
+        }
         Returns: Json
       }
       calcular_matches: { Args: { p_user_id?: string }; Returns: undefined }
@@ -4465,6 +5237,10 @@ export type Database = {
         Returns: undefined
       }
       refresh_ranking: { Args: Record<PropertyKey, never>; Returns: undefined }
+      registrar_consulta_google_books: {
+        Args: { p_importacao?: boolean; p_qtd?: number }
+        Returns: number
+      }
       registrar_leitura_rapida: {
         Args: { _minutos?: number; _paginas?: number }
         Returns: Json
@@ -4488,6 +5264,97 @@ export type Database = {
       }
       remover_push_inscricao: {
         Args: { p_endpoint: string }
+        Returns: undefined
+      }
+      reprocessamento_automatico: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      reprocessamento_criar: {
+        Args: {
+          p_faixas: string[]
+          p_fontes: string[]
+          p_lacunas: string[]
+          p_limite: number
+          p_origem: string
+          p_pular_recentes: boolean
+          p_usuario: string
+        }
+        Returns: string
+      }
+      reprocessamento_da_obra: {
+        Args: { p_obra: string; p_usuario: string }
+        Returns: string
+      }
+      reprocessamento_faltas: {
+        Args: {
+          q: Omit<
+            Database["public"]["Views"]["admin_obras_qualidade"]["Row"],
+            Database["public"]["Views"]["admin_obras_qualidade"]["ComputedFields"]
+          >
+        }
+        Returns: string[]
+      }
+      reprocessamento_obras_alvo: {
+        Args: {
+          p_faixas: string[]
+          p_fontes: string[]
+          p_lacunas: string[]
+          p_pular_recentes: boolean
+        }
+        Returns: {
+          autor_principal: string | null
+          capa_padrao_url: string | null
+          created_at: string | null
+          faixa: string | null
+          id: string | null
+          idioma_conferido: boolean | null
+          metadata_checked_at: string | null
+          metadata_source: string | null
+          nota: number | null
+          tem_ano: boolean | null
+          tem_autor: boolean | null
+          tem_capa: boolean | null
+          tem_genero: boolean | null
+          tem_idioma: boolean | null
+          tem_isbn: boolean | null
+          tem_paginas: boolean | null
+          tem_sinopse: boolean | null
+          tem_titulo: boolean | null
+          titulo_original: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "admin_obras_qualidade"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      reprocessamento_pegar_itens: {
+        Args: { p_execucao: string; p_qtd: number }
+        Returns: {
+          consultou: string[]
+          execucao_id: string
+          faltava: string[]
+          nota_antes: number | null
+          nota_depois: number | null
+          obra_id: string
+          observacao: string | null
+          pego_em: string | null
+          preencheu: NonNullable<Json>
+          processado_em: string | null
+          status: string
+          titulo: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "reprocessamento_itens"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      reprocessamento_validar_pedido: {
+        Args: { p_faixas: string[]; p_fontes: string[]; p_lacunas: string[] }
         Returns: undefined
       }
       seed_estante_inicial: { Args: { p_user_id: string }; Returns: undefined }
