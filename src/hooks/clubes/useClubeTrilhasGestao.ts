@@ -129,7 +129,8 @@ export const useAdicionarTrilha = (clubeId: string | undefined) => {
           ordem: proxima,
           data_inicio_sugerida: input.data_inicio_sugerida ?? null,
           data_fim_sugerida: input.data_fim_sugerida ?? null,
-        })
+          // `edicao_id` é preenchido no banco com a edição em andamento.
+        } as any)
         .select("id")
         .single();
       if (error) throw error;

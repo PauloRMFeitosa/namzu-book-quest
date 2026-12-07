@@ -8,7 +8,7 @@ import { registrarEvento } from "@/services/analytics";
 // Edições do clube (docs/edicoes.md). Toda a escrita passa pelas funções do
 // banco, que conferem quem chama e o plano do organizador.
 
-// As funções de edição entram nos tipos gerados quando a migração é aplicada.
+// As funções devolvem jsonb; o formato de cada resposta está em src/lib/edicoes.ts.
 const rpc = (nome: string, args: Record<string, unknown>) => (supabase.rpc as any)(nome, args);
 
 type Erro = { message?: string };

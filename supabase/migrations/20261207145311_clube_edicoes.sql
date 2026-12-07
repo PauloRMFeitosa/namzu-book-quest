@@ -1,6 +1,6 @@
 -- Edições do clube (docs/edicoes.md).
 --
--- AINDA NÃO APLICADA no remoto. Aplicar com o OK do Paulo, antes da mescla.
+-- Aplicada no remoto em 07/12/2026 (versão 20261207145311).
 --
 -- O clube passa a ter edições: períodos com nome, começo e fim, definidos por
 -- quem organiza ("Ano de 2026", "Edição de lançamento"). Cada edição tem os

@@ -6,7 +6,7 @@ Uma edição é um período do clube com nome, começo e fim, definidos por quem
 
 ## Situação atual
 
-- A migração `clube_edicoes` ainda não foi aplicada em produção. Ela precisa ser aplicada antes da mescla do código.
+- A migração `clube_edicoes` foi aplicada em produção em 07/12/2026 (versão `20261207145311`). Os clubes que existiam ganharam a "Primeira edição".
 - Criar e gerir edições é o recurso `edicoes` dos planos. Está no plano **Profissional**; o plano Lançamento não tem. É o primeiro recurso de plano que bloqueia de verdade (os outros ainda não bloqueiam, ver `docs/planos.md`).
 - Para liberar para um organizador, atribua o plano Profissional a ele em Admin > Planos, ou marque "Edições do clube" no plano dele.
 
