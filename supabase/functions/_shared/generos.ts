@@ -2,6 +2,7 @@
 // de gêneros literários vindos de APIs externas (Google Books / Open Library).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { generosConhecidos } from "./reprocessamentoCatalogo.ts";
 
 type SupabaseClient = ReturnType<typeof createClient>;
 
@@ -105,32 +106,12 @@ export function translateGenre(raw: string): string {
 }
 
 /**
- * Extrai, normaliza e traduz gêneros vindos das APIs externas.
- * Aceita entradas como:
- *  - ["Fiction / Fantasy / Epic", "Self-Help"]
- *  - ["Business & Economics"]
- *  - ["fiction", "fantasy"]
+ * Gêneros das APIs externas, já no padrão do catálogo: só entra o que está na
+ * lista conhecida (`generosConhecidos`), com o nome em português, no máximo
+ * três por obra. "Body", "Reading Level-grade 7" e afins são descartados.
  */
 export function normalizeGenres(input: unknown): string[] {
-  if (!input) return [];
-  const arr = Array.isArray(input) ? input : [input];
-  const out = new Set<string>();
-  for (const item of arr) {
-    if (typeof item !== "string") continue;
-    // separa por "/", ">", "--", ","
-    const parts = item
-      .split(/[/>]|--|,/)
-      .map((p) => p.replace(/\s+/g, " ").trim())
-      .filter(Boolean);
-    for (const p of parts) {
-      const lower = p.toLowerCase();
-      if (STOP.has(lower)) continue;
-      const translated = translateGenre(p);
-      if (translated.length < 2) continue;
-      out.add(translated);
-    }
-  }
-  return Array.from(out);
+  return generosConhecidos(input);
 }
 
 export function slugifyGenre(nome: string): string {

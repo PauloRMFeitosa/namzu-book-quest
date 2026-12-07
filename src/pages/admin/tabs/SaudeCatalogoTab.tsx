@@ -1,366 +1,243 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, BookOpen, Database, Gauge } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import {
-  AlertTriangle, BookOpen, Image as ImageIcon, Languages, Tag, FileText,
-  Hash, Database, ShieldCheck, Gauge,
-} from "lucide-react";
+import { AdminSearchBar } from "@/pages/admin/components/AdminSearchBar";
+import { BotaoReprocessarObra } from "@/pages/admin/components/BotaoReprocessarObra";
 import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
-import { useGradeLocal } from "@/pages/admin/hooks/useGradeAdmin";
+import { useGradeServidor, type PedidoDaGrade } from "@/pages/admin/hooks/useGradeServidor";
+import { useSaudeDoCatalogo } from "@/hooks/admin/useReprocessamento";
+import { termoParaIlike } from "@/lib/gradeAdmin";
+import { LACUNAS, ROTULO_DA_LACUNA } from "@/lib/reprocessamento";
 
-type Obra = {
+// Admin > Saúde do catálogo. Os números vêm do banco (views admin_saude_catalogo
+// e admin_obras_qualidade), então valem para o catálogo inteiro. A mesma nota
+// escolhe as obras em Admin > Reprocessamento.
+
+type ObraComNota = {
   id: string;
   titulo_original: string;
-  sinopse_padrao: string | null;
   capa_padrao_url: string | null;
-  idioma_original: string | null;
-  ano_primeira_publicacao: number | null;
-  metadata_score: number | null;
+  autor_principal: string | null;
   metadata_source: string | null;
-  metadata_checked_at: string | null;
-  obra_generos: { genero_id: string }[];
-  edicoes: { num_paginas: number | null }[];
+  nota: number;
+  tem_genero: boolean;
+  tem_sinopse: boolean;
+  tem_capa: boolean;
+  tem_ano: boolean;
+  tem_paginas: boolean;
 };
 
-const PESOS = { titulo: 10, sinopse: 25, capa: 20, idioma: 10, ano: 10, generos: 25 };
-
-const calcScore = (o: Obra): number => {
-  let s = 0;
-  if (o.titulo_original?.trim()) s += PESOS.titulo;
-  if (o.sinopse_padrao && o.sinopse_padrao.trim().length >= 40) s += PESOS.sinopse;
-  if (o.capa_padrao_url?.trim()) s += PESOS.capa;
-  if (o.idioma_original?.trim()) s += PESOS.idioma;
-  if (o.ano_primeira_publicacao) s += PESOS.ano;
-  if ((o.obra_generos?.length ?? 0) > 0) s += PESOS.generos;
-  return s;
+const CAMPO_DA_ORDEM: Record<string, string> = {
+  titulo: "titulo_original",
+  nota: "nota",
+  genero: "tem_genero",
+  sinopse: "tem_sinopse",
+  capa: "tem_capa",
+  ano: "tem_ano",
+  paginas: "tem_paginas",
+  origem: "metadata_source",
 };
 
-type ObraComNota = Obra & { _score: number };
-
-const hasPaginas = (o: Obra) => (o.edicoes ?? []).some((e) => !!e.num_paginas && e.num_paginas > 0);
-
-const scoreBadge = (s: number) => {
-  if (s >= 80) return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Bom ({s})</Badge>;
-  if (s >= 50) return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300">Médio ({s})</Badge>;
-  return <Badge className="bg-destructive/15 text-destructive">Crítico ({s})</Badge>;
+const ORIGEM: Record<string, string> = {
+  google_books: "Google Books",
+  open_library: "Open Library",
+  wikidata: "Wikipedia",
+  wikipedia: "Wikipedia",
+  manual: "Manual",
 };
 
-const yesNo = (b: boolean) =>
+async function buscarObras({ de, ate, ordem, busca }: PedidoDaGrade) {
+  let consulta = (supabase as any)
+    .from("admin_obras_qualidade")
+    .select("id, titulo_original, capa_padrao_url, autor_principal, metadata_source, nota, tem_genero, tem_sinopse, tem_capa, tem_ano, tem_paginas", { count: "exact" });
+  const termo = termoParaIlike(busca);
+  if (termo) consulta = consulta.or(`titulo_original.ilike.*${termo}*,autor_principal.ilike.*${termo}*`);
+  const campo = ordem ? CAMPO_DA_ORDEM[ordem.coluna] : null;
+  consulta = campo
+    ? consulta.order(campo, { ascending: ordem!.direcao === "asc", nullsFirst: false }).order("id")
+    : consulta.order("nota", { ascending: true }).order("id");
+  const { data, error, count } = await consulta.range(de, ate);
+  if (error) throw error;
+  return { linhas: (data ?? []) as ObraComNota[], total: count ?? 0 };
+}
+
+const notaBadge = (n: number) => {
+  if (n >= 70) return <Badge className="whitespace-nowrap bg-emerald-500/15 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Bom ({n})</Badge>;
+  if (n >= 50) return <Badge className="whitespace-nowrap bg-amber-500/15 hover:bg-amber-500/15 text-amber-700 dark:text-amber-300">Regular ({n})</Badge>;
+  return <Badge className="whitespace-nowrap bg-destructive/15 hover:bg-destructive/15 text-destructive">Ruim ({n})</Badge>;
+};
+
+const simNao = (b: boolean) =>
   b ? (
     <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30">Sim</Badge>
   ) : (
     <Badge variant="outline" className="text-destructive border-destructive/30">Não</Badge>
   );
 
-const MetricCard = ({
-  icon: Icon, label, value, total, tone = "default",
-}: { icon: any; label: string; value: number; total?: number; tone?: "default" | "warn" | "good" }) => {
-  const pct = total ? Math.round((value / total) * 100) : null;
-  const toneClass =
-    tone === "warn" ? "text-destructive" : tone === "good" ? "text-emerald-600 dark:text-emerald-400" : "text-primary";
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Icon className="w-3.5 h-3.5" />
-          <span className="truncate">{label}</span>
-        </div>
-        <div className={`text-2xl font-bold mt-1 ${toneClass}`}>{value.toLocaleString("pt-BR")}</div>
-        {pct !== null && (
-          <div className="mt-2 space-y-1">
-            <Progress value={pct} className="h-1.5" />
-            <p className="text-[10px] text-muted-foreground">{pct}% do catálogo</p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-};
+const numero = (n: number) => n.toLocaleString("pt-BR");
 
 export const SaudeCatalogoTab = () => {
-  const [obras, setObras] = useState<Obra[]>([]);
-  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const { data: s, isLoading, error } = useSaudeDoCatalogo();
+  const [busca, setBusca] = useState("");
+  const buscar = useCallback(buscarObras, []);
+  const grade = useGradeServidor<ObraComNota>({ chave: "saude-catalogo", busca, ordemPadrao: { coluna: "nota", direcao: "asc" }, buscar });
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const { data } = await (supabase as any)
-        .from("obras")
-        .select(
-          "id, titulo_original, sinopse_padrao, capa_padrao_url, idioma_original, ano_primeira_publicacao, metadata_score, metadata_source, metadata_checked_at, obra_generos(genero_id), edicoes(num_paginas)"
-        )
-        .order("created_at", { ascending: false })
-        .limit(2000);
-      setObras((data ?? []) as Obra[]);
-      setLoading(false);
-    })();
-  }, []);
+  if (isLoading) return <p className="text-sm text-muted-foreground mt-4">Carregando catálogo…</p>;
+  if (error || !s) return <p role="alert" className="text-sm text-destructive mt-4">Não foi possível ler a saúde do catálogo: {(error as Error | null)?.message}</p>;
 
-  const stats = useMemo(() => {
-    const total = obras.length;
-    const comGeneros = obras.filter((o) => (o.obra_generos?.length ?? 0) > 0).length;
-    const comSinopse = obras.filter((o) => !!o.sinopse_padrao?.trim()).length;
-    const comCapa = obras.filter((o) => !!o.capa_padrao_url?.trim()).length;
-    const comIdioma = obras.filter((o) => !!o.idioma_original?.trim()).length;
-    const comAno = obras.filter((o) => !!o.ano_primeira_publicacao).length;
-    const comPaginas = obras.filter(hasPaginas).length;
+  const parte = (v: number) => (s.total ? Math.round((v / s.total) * 100) : 0);
 
-    const scored: ObraComNota[] = obras.map((o) => ({ ...o, _score: calcScore(o) }));
-    const avg = total ? Math.round(scored.reduce((a, b) => a + b._score, 0) / total) : 0;
-
-    const checados = obras.filter((o) => !!o.metadata_checked_at).length;
-
-    // Origem
-    const origGoogle = obras.filter((o) => o.metadata_source === "google_books").length;
-    const origOpen = obras.filter((o) => o.metadata_source === "open_library").length;
-    const origManual = obras.filter((o) => !o.metadata_source || o.metadata_source === "manual").length;
-
-    // Distribuição de qualidade (usa metadata_score real, fallback p/ calculado)
-    const getQ = (o: Obra) => (o.metadata_score != null ? o.metadata_score : calcScore(o));
-    const excelente = obras.filter((o) => getQ(o) >= 90).length;
-    const bom = obras.filter((o) => { const q = getQ(o); return q >= 70 && q < 90; }).length;
-    const regular = obras.filter((o) => { const q = getQ(o); return q >= 50 && q < 70; }).length;
-    const ruim = obras.filter((o) => getQ(o) < 50).length;
-
-    return {
-      total,
-      comGeneros, semGeneros: total - comGeneros,
-      comSinopse, semSinopse: total - comSinopse,
-      comCapa, semCapa: total - comCapa,
-      comIdioma, semIdioma: total - comIdioma,
-      comAno, semAno: total - comAno,
-      comPaginas, semPaginas: total - comPaginas,
-      avg, scored, checados, naoChecados: total - checados,
-      origGoogle, origOpen, origManual,
-      excelente, bom, regular, ruim,
-    };
-  }, [obras]);
-
-  const lacunas = useMemo(
-    () => [
-      { label: "Sem gêneros", value: stats.semGeneros },
-      { label: "Sem sinopse", value: stats.semSinopse },
-      { label: "Sem capa", value: stats.semCapa },
-      { label: "Sem páginas", value: stats.semPaginas },
-      { label: "Sem ano de publicação", value: stats.semAno },
-      { label: "Sem idioma", value: stats.semIdioma },
-    ].sort((a, b) => b.value - a.value),
-    [stats]
+  const Linha = ({ rotulo, valor, cor, acao }: { rotulo: string; valor: number; cor?: string; acao?: () => void }) => (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between gap-2 text-sm">
+          <span className="flex items-center gap-2">
+            {cor && <span className={`inline-block w-2 h-2 rounded-full ${cor}`} />}
+            {rotulo}
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            {numero(valor)} ({parte(valor)}%)
+          </span>
+        </div>
+        <Progress value={parte(valor)} className="h-1.5 mt-1" />
+      </div>
+      {acao && (
+        <Button size="sm" variant="outline" className="shrink-0" disabled={!valor} onClick={acao}>
+          Reprocessar
+        </Button>
+      )}
+    </div>
   );
 
-  const pct = (v: number) => (stats.total ? Math.round((v / stats.total) * 100) : 0);
-
-  // Grade de obras pela nota calculada, da pior para a melhor por padrão.
-  const valor = useCallback((o: ObraComNota, coluna: string) => {
-    switch (coluna) {
-      case "titulo": return o.titulo_original;
-      case "nota": return o._score;
-      case "genero": return (o.obra_generos?.length ?? 0) > 0;
-      case "sinopse": return !!o.sinopse_padrao?.trim();
-      case "capa": return !!o.capa_padrao_url?.trim();
-      case "paginas": return hasPaginas(o);
-      case "origem": return o.metadata_source ?? "manual";
-      default: return null;
-    }
-  }, []);
-  const { controle, total, visiveis } = useGradeLocal({
-    chave: "saude-catalogo",
-    linhas: stats.scored,
-    valor,
-    ordemPadrao: { coluna: "nota", direcao: "asc" },
-  });
   const colunas: ColunaGrade<ObraComNota>[] = [
-    {
-      id: "imagem",
-      rotulo: "",
-      className: "w-12",
-      celula: (o) => <ImagemDaGrade url={o.capa_padrao_url} tipo="capa" alt={o.titulo_original} />,
-    },
+    { id: "imagem", rotulo: "", className: "w-12", celula: (o) => <ImagemDaGrade url={o.capa_padrao_url} tipo="capa" alt={o.titulo_original} /> },
     {
       id: "titulo",
       rotulo: "Título",
       ordenavel: true,
-      className: "font-medium max-w-[260px] truncate",
-      celula: (o) => o.titulo_original,
-    },
-    { id: "nota", rotulo: "Score", ordenavel: true, celula: (o) => scoreBadge(o._score) },
-    {
-      id: "genero",
-      rotulo: "Gênero",
-      ordenavel: true,
-      className: "hidden sm:table-cell",
-      celula: (o) => yesNo((o.obra_generos?.length ?? 0) > 0),
+      className: "max-w-[6.5rem] sm:max-w-[260px]",
+      celula: (o) => (
+        <>
+          <p className="font-medium truncate">{o.titulo_original}</p>
+          <p className="text-xs text-muted-foreground truncate">{o.autor_principal ?? "Sem autor"}</p>
+        </>
+      ),
     },
     {
-      id: "sinopse",
-      rotulo: "Sinopse",
+      id: "nota",
+      rotulo: "Nota",
       ordenavel: true,
-      className: "hidden sm:table-cell",
-      celula: (o) => yesNo(!!o.sinopse_padrao?.trim()),
+      // O botão vai junto da nota: no fim da linha ele some no celular.
+      celula: (o) => (
+        <span className="flex items-center gap-1">
+          {notaBadge(o.nota)}
+          <BotaoReprocessarObra obra={o} aoTerminar={grade.recarregar} />
+        </span>
+      ),
     },
-    {
-      id: "capa",
-      rotulo: "Capa",
-      ordenavel: true,
-      className: "hidden md:table-cell",
-      celula: (o) => yesNo(!!o.capa_padrao_url?.trim()),
-    },
-    {
-      id: "paginas",
-      rotulo: "Páginas",
-      ordenavel: true,
-      className: "hidden md:table-cell",
-      celula: (o) => yesNo(hasPaginas(o)),
-    },
+    { id: "genero", rotulo: "Gênero", ordenavel: true, className: "hidden sm:table-cell", celula: (o) => simNao(o.tem_genero) },
+    { id: "sinopse", rotulo: "Sinopse", ordenavel: true, className: "hidden sm:table-cell", celula: (o) => simNao(o.tem_sinopse) },
+    { id: "capa", rotulo: "Capa", ordenavel: true, className: "hidden md:table-cell", celula: (o) => simNao(o.tem_capa) },
+    { id: "ano", rotulo: "Ano", ordenavel: true, className: "hidden md:table-cell", celula: (o) => simNao(o.tem_ano) },
+    { id: "paginas", rotulo: "Páginas", ordenavel: true, className: "hidden md:table-cell", celula: (o) => simNao(o.tem_paginas) },
     {
       id: "origem",
       rotulo: "Origem",
       ordenavel: true,
       className: "hidden lg:table-cell text-xs text-muted-foreground",
-      celula: (o) => o.metadata_source ?? "manual",
+      celula: (o) => ORIGEM[o.metadata_source ?? "manual"] ?? o.metadata_source,
     },
   ];
 
-  if (loading) return <p className="text-sm text-muted-foreground mt-4">Carregando catálogo…</p>;
-
-  const DistRow = ({ label, value, color }: { label: string; value: number; color: string }) => (
-    <div>
-      <div className="flex justify-between text-sm">
-        <span className="flex items-center gap-2">
-          <span className={`inline-block w-2 h-2 rounded-full ${color}`} />
-          {label}
-        </span>
-        <span className="text-muted-foreground">
-          {value.toLocaleString("pt-BR")} ({pct(value)}%)
-        </span>
-      </div>
-      <Progress value={pct(value)} className="h-1.5 mt-1" />
-    </div>
-  );
-
   return (
     <div className="space-y-6 mt-4">
-      {/* Visão geral */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
             <BookOpen className="w-4 h-4" /> Visão geral
           </CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <CardContent className="grid grid-cols-2 gap-4">
           <div>
-            <p className="text-xs text-muted-foreground">Total de livros</p>
-            <p className="text-3xl font-bold text-primary">{stats.total.toLocaleString("pt-BR")}</p>
+            <p className="text-xs text-muted-foreground">Total de obras</p>
+            <p className="text-3xl font-bold text-primary">{numero(s.total)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Qualidade média do catálogo</p>
-            <p className="text-3xl font-bold">{stats.avg}/100</p>
-            <Progress value={stats.avg} className="h-2 mt-2" />
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Verificados (metadata_checked_at)</p>
-            <p className="text-3xl font-bold">{stats.checados.toLocaleString("pt-BR")}</p>
-            <p className="text-[11px] text-muted-foreground">{pct(stats.checados)}% já passaram por verificação</p>
+            <p className="text-xs text-muted-foreground">Nota média do catálogo</p>
+            <p className="text-3xl font-bold">{s.nota_media}/100</p>
+            <Progress value={s.nota_media} className="h-2 mt-2" />
           </div>
         </CardContent>
       </Card>
 
-      {/* Métricas detalhadas */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <MetricCard icon={Tag} label="Com gêneros" value={stats.comGeneros} total={stats.total} tone="good" />
-        <MetricCard icon={Tag} label="Sem gêneros" value={stats.semGeneros} total={stats.total} tone="warn" />
-        <MetricCard icon={FileText} label="Com sinopse" value={stats.comSinopse} total={stats.total} tone="good" />
-        <MetricCard icon={FileText} label="Sem sinopse" value={stats.semSinopse} total={stats.total} tone="warn" />
-        <MetricCard icon={ImageIcon} label="Com capa" value={stats.comCapa} total={stats.total} tone="good" />
-        <MetricCard icon={ImageIcon} label="Sem capa" value={stats.semCapa} total={stats.total} tone="warn" />
-        <MetricCard icon={Languages} label="Com idioma" value={stats.comIdioma} total={stats.total} tone="good" />
-        <MetricCard icon={Languages} label="Sem idioma" value={stats.semIdioma} total={stats.total} tone="warn" />
-        <MetricCard icon={BookOpen} label="Com ano" value={stats.comAno} total={stats.total} />
-        <MetricCard icon={BookOpen} label="Sem ano" value={stats.semAno} total={stats.total} tone="warn" />
-        <MetricCard icon={Hash} label="Com páginas" value={stats.comPaginas} total={stats.total} tone="good" />
-        <MetricCard icon={Hash} label="Sem páginas" value={stats.semPaginas} total={stats.total} tone="warn" />
-      </div>
-
-      {/* Origem do Catálogo */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <Database className="w-4 h-4" /> Origem do Catálogo
+            <AlertTriangle className="w-4 h-4 text-amber-500" /> O que falta
           </CardTitle>
+          <CardDescription>Reprocessar busca o que falta no Google Books, no Open Library e na Wikipedia.</CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <MetricCard icon={Database} label="Google Books" value={stats.origGoogle} total={stats.total} />
-          <MetricCard icon={Database} label="Open Library" value={stats.origOpen} total={stats.total} />
-          <MetricCard icon={Database} label="Manual / Sem origem" value={stats.origManual} total={stats.total} />
+        <CardContent className="space-y-3">
+          {[...LACUNAS]
+            .sort((a, b) => s[b] - s[a])
+            .map((lacuna) => (
+              <Linha key={lacuna} rotulo={ROTULO_DA_LACUNA[lacuna]} valor={s[lacuna]} acao={() => navigate(`/admin/reprocessamento/novo?lacuna=${lacuna}`)} />
+            ))}
         </CardContent>
       </Card>
 
-      {/* Status de Verificação */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4" /> Status de Verificação
+            <Gauge className="w-4 h-4" /> Distribuição da nota
           </CardTitle>
+          <CardDescription>Título 10, sinopse 25, capa 20, idioma 10, ano 10 e gênero 25.</CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <MetricCard icon={ShieldCheck} label="Verificadas" value={stats.checados} total={stats.total} tone="good" />
-          <MetricCard icon={ShieldCheck} label="Não verificadas" value={stats.naoChecados} total={stats.total} tone="warn" />
+        <CardContent className="space-y-3">
+          <Linha rotulo="Excelente (90 ou mais)" valor={s.excelente} cor="bg-emerald-500" />
+          <Linha rotulo="Bom (70 a 89)" valor={s.bom} cor="bg-sky-500" />
+          <Linha rotulo="Regular (50 a 69)" valor={s.regular} cor="bg-amber-500" />
+          <Linha rotulo="Ruim (menos de 50)" valor={s.ruim} cor="bg-destructive" />
         </CardContent>
       </Card>
 
-      {/* Distribuição da Qualidade */}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <Gauge className="w-4 h-4" /> Distribuição da Qualidade
+            <Database className="w-4 h-4" /> Origem dos dados
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <DistRow label="Excelente (≥90)" value={stats.excelente} color="bg-emerald-500" />
-          <DistRow label="Bom (70–89)" value={stats.bom} color="bg-sky-500" />
-          <DistRow label="Regular (50–69)" value={stats.regular} color="bg-amber-500" />
-          <DistRow label="Ruim (<50)" value={stats.ruim} color="bg-destructive" />
+          <Linha rotulo="Google Books" valor={s.origem_google} />
+          <Linha rotulo="Open Library" valor={s.origem_open_library} />
+          <Linha rotulo="Wikipedia" valor={s.origem_wikipedia} />
+          <Linha rotulo="Manual ou sem origem" valor={s.origem_manual} />
         </CardContent>
       </Card>
 
-      {/* Lacunas */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-500" /> Maiores lacunas do catálogo
-          </CardTitle>
+          <CardTitle className="text-base">Obras por nota</CardTitle>
+          <CardDescription>Das piores para as melhores. Toque no cabeçalho para ordenar por outra coluna.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {lacunas.map((l) => (
-            <div key={l.label}>
-              <div className="flex justify-between text-sm">
-                <span>{l.label}</span>
-                <span className="text-muted-foreground">
-                  {l.value.toLocaleString("pt-BR")} ({pct(l.value)}%)
-                </span>
-              </div>
-              <Progress value={pct(l.value)} className="h-1.5 mt-1" />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      {/* Detalhamento - piores scores */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Livros por qualidade de metadados</CardTitle>
-        </CardHeader>
-        <CardContent>
+          <AdminSearchBar value={busca} onChange={setBusca} placeholder="Buscar por título ou autor" />
+          {grade.erro && <p role="alert" className="text-sm text-destructive">{grade.erro}</p>}
           <GradeAdmin
             colunas={colunas}
-            linhas={visiveis}
-            total={total}
-            controle={controle}
+            linhas={grade.linhas}
+            total={grade.total}
+            controle={grade.controle}
+            carregando={grade.carregando}
             idDaLinha={(o) => o.id}
             nome={{ singular: "obra", plural: "obras" }}
-            vazio={<p className="text-sm text-muted-foreground">Nenhuma obra no catálogo.</p>}
+            vazio={<p className="text-sm text-muted-foreground">Nenhuma obra encontrada.</p>}
           />
         </CardContent>
       </Card>

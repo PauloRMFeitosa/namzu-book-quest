@@ -25,6 +25,11 @@ export const queryKeys = {
     planosOrganizadores: ["admin-planos-organizadores"] as const,
     cargasAcervo: ["admin-cargas-acervo"] as const,
     importacaoHoje: ["admin-importacao-hoje"] as const,
+    limpezaDeGeneros: ["admin", "limpeza-de-generos"] as const,
+    saudeDoCatalogo: ["admin-saude-catalogo"] as const,
+    reprocessamentos: ["admin-reprocessamentos"] as const,
+    reprocessamento: (id: string) => ["admin-reprocessamento", id] as const,
+    previaDoReprocessamento: (pedido: string) => ["admin-previa-reprocessamento", pedido] as const,
   },
   acervo: {
     obras: ["acervo-obras"] as const,

@@ -28,7 +28,7 @@ A Edge Function recebe `acao`: `previa` e `preparar` (só admin, com `editora`, 
 ## Cota do Google Books
 
 - A cota zera à meia-noite do horário do Pacífico (4h ou 5h em Brasília).
-- Toda consulta ao Google Books é contada em `google_books_consumo`, por dia da cota. Contam a busca de livros do app (`search-books`), o enriquecimento de gêneros (`reprocessar-generos`) e a própria importação.
+- Toda consulta ao Google Books é contada em `google_books_consumo`, por dia da cota. Contam a busca de livros do app (`search-books`), o reprocessamento do catálogo (`reprocessar-catalogo`, ver `docs/reprocessamento-catalogo.md`) e a própria importação.
 - A rotina roda a cada 10 minutos, das 2h às 3h50 de Brasília (job `importacao-acervo` do pg_cron), antes de a cota zerar. Cada execução gasta no máximo `por_execucao` consultas e para antes de 110 segundos.
 - A rotina só gasta o que sobra: `limite_diario` menos `reserva` menos o que já foi consultado no dia. A reserva protege a busca do app caso alguém procure livros de madrugada.
 - Se o Google recusar por cota (429 ou 403), a execução para e o livro volta para a fila.

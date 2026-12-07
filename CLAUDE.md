@@ -82,6 +82,7 @@ As flags são armazenadas na tabela `app_settings` do Supabase e lidas via `useF
 
 - **Edge Functions** ficam em `supabase/functions/`. Cada função é um módulo Deno independente. O diretório `_shared/` contém utilitários compartilhados entre funções (normalização de gênero, etc.).
 - **Importação diária do acervo:** a Edge Function `importar-acervo` roda de madrugada (job `importacao-acervo`) e usa a cota do Google Books que sobrou no dia para trazer os livros mais lidos em português (lista do Open Library), só com dados completos. O admin também prepara cargas por editora, autor ou gênero em Admin > Importar livros (`/admin/importacao/nova`), que entram na fila com prioridade. Toda consulta nova ao Google Books deve chamar `registrarConsultaGoogleBooks` (`_shared/consumoGoogleBooks.ts`), senão a rotina pode gastar a cota do app. Ver `docs/importacao-acervo.md`.
+- **Reprocessamento do catálogo:** Admin > Reprocessamento > Livros preenche o que falta nas obras (gênero, sinopse, capa, ano, páginas, autor, ISBN) e confere o idioma original, passando por Google Books, Open Library e Wikipedia, nessa ordem, sem trocar o que já existe. Também reprocessa uma obra só (botão em Admin > Livros) e limpa os gêneros fora da lista. Os gêneros aceitos no catálogo são os de `GENEROS`, em `_shared/reprocessamentoCatalogo.ts`; gênero novo entra ali. As execuções e a fila ficam no banco (`reprocessamento_execucoes`, `reprocessamento_itens`); a Edge Function `reprocessar-catalogo` processa a fila, chamada pela tela aberta e pelo job `reprocessamento-catalogo`. A nota de qualidade vem da view `admin_obras_qualidade`, a mesma da Saúde do catálogo. As regras de cada fonte ficam em `_shared/reprocessamentoCatalogo.ts`; fonte ou campo novo entra ali. Ver `docs/reprocessamento-catalogo.md`.
 - **IA:** `clube-ai` e `leitura-copiloto` chamam o modelo por `supabase/functions/_shared/ia.ts` (API do Google, com o gateway antigo de reserva). Segredos, troca de modelo e mensagens de erro estão em `docs/ia.md`. Função nova que use IA deve chamar `chamarIA` desse módulo.
 - **Migrações** em `supabase/migrations/` — arquivos versionados (`<timestamp>_<nome>.sql`) espelham o histórico real aplicado ao projeto remoto (ver `supabase/migrations/README.md`). Toda mudança de schema deve gerar um arquivo aqui e ser aplicada no remoto com a mesma versão. Arquivos antigos sem versionamento ficam em `legado/` (ex.: `fase4_citacoes_e_matches.sql`, que define citações, a RPC `calcular_matches` e a fórmula de pontuação `(interesses_comuns × 3) + (generos_comuns × 2) + (livros_comuns × 5)`, normalizada de 0 a 100).
 - **`supabase/config.toml`** — Registro de Edge Functions. Novas funções devem ser adicionadas aqui para serem implantadas.
@@ -190,6 +191,7 @@ onOpenChange(false);
 | `pages/clubes/CriarAviso.tsx` (página) | `draft-aviso-{clubeId}` |
 | `pages/admin/EditarPlano.tsx` (página, só na criação) | `draft-plano` |
 | `pages/admin/NovaCargaAcervo.tsx` (página) | `draft-carga-acervo` |
+| `pages/admin/NovoReprocessamento.tsx` (página) | `draft-reprocessamento` |
 
 ## Convenções Principais
 

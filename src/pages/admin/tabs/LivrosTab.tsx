@@ -17,6 +17,7 @@ import { AdminModal } from "../components/AdminModal";
 import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "../components/GradeAdmin";
 import { useGradeServidor, type PedidoDaGrade } from "../hooks/useGradeServidor";
 import { termoParaIlike } from "@/lib/gradeAdmin";
+import { BotaoReprocessarObra } from "../components/BotaoReprocessarObra";
 import { EnriquecerObraWikidataDialog } from "./livros/EnriquecerObraWikidataDialog";
 import { EdicoesObraSection } from "./livros/EdicoesObraSection";
 
@@ -489,6 +490,7 @@ export const LivrosTab = () => {
         <div className="flex justify-end gap-1">
           <Button size="sm" variant="ghost" onClick={() => startEdit(r)} title="Editar livro" aria-label={`Editar ${r.titulo_original}`}><Pencil className="w-4 h-4" /></Button>
           <Button size="sm" variant="ghost" className="sm:hidden" onClick={() => startEdit(r, "edicoes")} title="Edições" aria-label={`Edições de ${r.titulo_original}`}><BookCopy className="w-4 h-4" /></Button>
+          <BotaoReprocessarObra obra={r} aoTerminar={load} />
           <Button size="sm" variant="ghost" onClick={() => setWikidataTarget({ id: r.id, titulo_original: r.titulo_original })} title="Enriquecer via Wikidata" aria-label={`Enriquecer ${r.titulo_original} via Wikidata`}><Globe className="w-4 h-4" /></Button>
           <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeleteTarget(r.id)} title="Excluir" aria-label={`Excluir ${r.titulo_original}`}><Trash2 className="w-4 h-4" /></Button>
         </div>
