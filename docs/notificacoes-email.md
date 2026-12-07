@@ -3,7 +3,7 @@
 As notificações do app (sino) vão também para o e-mail da pessoa. Em **Configurações > Notificações** ela escolhe:
 
 - **Receber também por e-mail:** chave geral. Desligada, nenhum e-mail vai. O link "Não quero mais receber" no fim de cada e-mail desliga esta chave.
-- **Por grupo** (só aparecem com a chave geral ligada): Encontros (novo encontro, lembrete da véspera, votação de data), Avisos do organizador, Leitura do clube (novo livro na trilha, meta do clube terminando), Conversas (posts e comentários no seu post), Novos membros e Lembrete de leitura. Todos começam ligados.
+- **Por grupo** (só aparecem com a chave geral ligada): Encontros (novo encontro, lembrete da véspera, votação de data), Avisos do organizador (aviso e convite para a próxima edição do clube), Leitura do clube (novo livro na trilha, meta do clube terminando), Conversas (posts e comentários no seu post), Novos membros e Lembrete de leitura. Todos começam ligados.
 - **Lembrete de leitura:** desligado, diário, semanal (padrão), quinzenal ou mensal.
 
 Sem linha em `preferencias_notificacao`, valem os padrões. No app, todas as notificações continuam aparecendo; as opções por grupo valem só para o e-mail.

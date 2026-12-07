@@ -39,6 +39,8 @@ const AbrirVotacaoData = carregarPagina(() => import("./pages/clubes/AbrirVotaca
 const CriarCanal = carregarPagina(() => import("./pages/clubes/CriarCanal"));
 const CriarMicrogrupo = carregarPagina(() => import("./pages/clubes/CriarMicrogrupo"));
 const PainelOrganizador = carregarPagina(() => import("./pages/clubes/PainelOrganizador"));
+const CriarEdicao = carregarPagina(() => import("./pages/clubes/CriarEdicao"));
+const ConviteDeEdicao = carregarPagina(() => import("./pages/clubes/ConviteDeEdicao"));
 const AdicionarObraTrilha = carregarPagina(() => import("./pages/clubes/AdicionarObraTrilha"));
 const Perfil = carregarPagina(() => import("./pages/Perfil"));
 const Metas = carregarPagina(() => import("./pages/Metas"));
@@ -140,6 +142,8 @@ const App = () => (
             <Route path="/clubes/:id/votacao/nova" element={<ProtectedRoute><FeatureRoute flag="show_clubes"><AbrirVotacaoData /></FeatureRoute></ProtectedRoute>} />
             <Route path="/clubes/:id/canais/novo" element={<ProtectedRoute><FeatureRoute flag="show_clubes"><CriarCanal /></FeatureRoute></ProtectedRoute>} />
             <Route path="/clubes/:id/microgrupos/novo" element={<ProtectedRoute><FeatureRoute flag="show_clubes"><CriarMicrogrupo /></FeatureRoute></ProtectedRoute>} />
+            <Route path="/clubes/:id/edicoes/nova" element={<ProtectedRoute><FeatureRoute flag="show_clubes"><CriarEdicao /></FeatureRoute></ProtectedRoute>} />
+            <Route path="/clubes/:id/edicoes/convite" element={<ProtectedRoute><FeatureRoute flag="show_clubes"><ConviteDeEdicao /></FeatureRoute></ProtectedRoute>} />
             <Route path="/clubes/:id/trilha/nova" element={<ProtectedRoute><FeatureRoute flag="show_clubes"><AdicionarObraTrilha /></FeatureRoute></ProtectedRoute>} />
             <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="/perfis/:id" element={<ProtectedRoute><PerfilPublico /></ProtectedRoute>} />

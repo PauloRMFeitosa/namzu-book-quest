@@ -1,3 +1,4 @@
+import { DA_EDICAO_ATUAL } from "@/lib/edicoes";
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,8 +79,11 @@ export const useClubeLeituras = (clubeId: string | undefined) => {
     queryFn: async (): Promise<TrilhaItem[]> => {
       const { data: trilhas, error } = await supabase
         .from("clube_trilhas")
-        .select("id, clube_id, obra_id, ordem, data_inicio_sugerida, data_fim_sugerida")
+        .select(
+          `id, clube_id, obra_id, ordem, data_inicio_sugerida, data_fim_sugerida, ${DA_EDICAO_ATUAL.embutir}` as "id, clube_id, obra_id, ordem, data_inicio_sugerida, data_fim_sugerida",
+        )
         .eq("clube_id", clubeId!)
+        .eq(DA_EDICAO_ATUAL.coluna, DA_EDICAO_ATUAL.valor)
         .order("ordem", { ascending: true });
       if (error) throw error;
       if (!trilhas?.length) return [];

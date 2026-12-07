@@ -19,6 +19,7 @@ export const RECURSOS: RecursoDoPlano[] = [
   { chave: "votacao_data", rotulo: "Votação de data", descricao: "Os membros votam na data do encontro.", grupo: "Clube" },
   { chave: "avisos", rotulo: "Avisos", descricao: "Aviso para todos os membros, com notificação.", grupo: "Clube" },
   { chave: "convite_link", rotulo: "Convite por link", descricao: "Link para entrar no clube.", grupo: "Clube" },
+  { chave: "edicoes", rotulo: "Edições do clube", descricao: "Períodos do clube (ano, semestre), cada um com seus membros, sua trilha e seus encontros.", grupo: "Clube" },
   { chave: "feed", rotulo: "Feed", descricao: "Publicações dos membros no clube.", grupo: "Comunidade" },
   { chave: "canais", rotulo: "Canais", descricao: "Conversas separadas por assunto.", grupo: "Comunidade" },
   { chave: "microgrupos", rotulo: "Microgrupos", descricao: "Grupos menores dentro do clube.", grupo: "Comunidade" },

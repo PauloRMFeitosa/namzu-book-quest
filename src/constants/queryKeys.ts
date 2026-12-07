@@ -10,6 +10,8 @@ export const queryKeys = {
     plano: (id: string) => ["clube-plano", id] as const,
     grupo: (id: string) => ["clube-grupo", id] as const,
     meuPlano: ["meu-plano"] as const,
+    edicoesPainel: (id: string) => ["clube-edicoes-painel", id] as const,
+    edicoesDoMembro: (id: string) => ["clube-edicoes-do-membro", id] as const,
     visaoGeral: (id: string) => ["clube-visao-geral", id] as const,
     historico: (id: string) => ["clube-painel-historico", id] as const,
     metas: (id: string) => ["clube-metas-leitura", id] as const,

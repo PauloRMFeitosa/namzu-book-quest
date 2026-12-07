@@ -1,3 +1,4 @@
+import { DA_EDICAO_ATUAL } from "@/lib/edicoes";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -29,8 +30,11 @@ export const useTrilhasGestao = (clubeId: string | undefined) => {
     queryFn: async (): Promise<TrilhaGestaoItem[]> => {
       const { data: trilhas, error } = await supabase
         .from("clube_trilhas")
-        .select("id, clube_id, obra_id, ordem, data_inicio_sugerida, data_fim_sugerida")
+        .select(
+          `id, clube_id, obra_id, ordem, data_inicio_sugerida, data_fim_sugerida, ${DA_EDICAO_ATUAL.embutir}` as "id, clube_id, obra_id, ordem, data_inicio_sugerida, data_fim_sugerida",
+        )
         .eq("clube_id", clubeId!)
+        .eq(DA_EDICAO_ATUAL.coluna, DA_EDICAO_ATUAL.valor)
         .order("ordem", { ascending: true });
       if (error) throw error;
       if (!trilhas?.length) return [];
@@ -125,7 +129,8 @@ export const useAdicionarTrilha = (clubeId: string | undefined) => {
           ordem: proxima,
           data_inicio_sugerida: input.data_inicio_sugerida ?? null,
           data_fim_sugerida: input.data_fim_sugerida ?? null,
-        })
+          // `edicao_id` é preenchido no banco com a edição em andamento.
+        } as any)
         .select("id")
         .single();
       if (error) throw error;

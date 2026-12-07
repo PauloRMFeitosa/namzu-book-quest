@@ -46,6 +46,10 @@ Gravados por `registrarEvento` em `src/services/analytics.ts`. Só usuário loga
 | `leitura_removida` | Pessoa removeu uma leitura sem registros | `tirou_da_estante`: `true` ou `false` |
 | `leitura_abandonada` | Pessoa abandonou uma leitura com registros | |
 | `leitura_retomada` | Pessoa retomou uma leitura abandonada | |
+| `edicao_criada` | Organizador criou a próxima edição do clube | `com_periodo`: `true` ou `false` |
+| `edicao_convites_enviados` | Organizador convidou membros para a edição | `total`. `todos`: `true` quando foi o botão de convidar todos |
+| `edicao_convite_respondido` | Membro respondeu ao convite da edição | `aceita`: `true` ou `false` |
+| `edicao_iniciada` | Organizador iniciou a edição | `ficaram`, `sairam` |
 
 Regras para evento novo:
 

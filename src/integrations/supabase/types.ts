@@ -476,6 +476,137 @@ export type Database = {
           },
         ]
       }
+      clube_edicao_convites: {
+        Row: {
+          clube_id: string
+          convidado_por: string | null
+          created_at: string
+          edicao_id: string
+          respondido_em: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clube_id: string
+          convidado_por?: string | null
+          created_at?: string
+          edicao_id: string
+          respondido_em?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          clube_id?: string
+          convidado_por?: string | null
+          created_at?: string
+          edicao_id?: string
+          respondido_em?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clube_edicao_convites_clube_id_fkey"
+            columns: ["clube_id"]
+            isOneToOne: false
+            referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_edicao_convites_edicao_id_fkey"
+            columns: ["edicao_id"]
+            isOneToOne: false
+            referencedRelation: "clube_edicoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clube_edicao_membros: {
+        Row: {
+          clube_id: string
+          edicao_id: string
+          entrou_em: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clube_id: string
+          edicao_id: string
+          entrou_em?: string
+          user_id: string
+        }
+        Update: {
+          clube_id?: string
+          edicao_id?: string
+          entrou_em?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clube_edicao_membros_clube_id_fkey"
+            columns: ["clube_id"]
+            isOneToOne: false
+            referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_edicao_membros_edicao_id_fkey"
+            columns: ["edicao_id"]
+            isOneToOne: false
+            referencedRelation: "clube_edicoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clube_edicoes: {
+        Row: {
+          clube_id: string
+          created_at: string
+          criada_por: string | null
+          data_fim: string | null
+          data_inicio: string | null
+          encerrada_em: string | null
+          id: string
+          iniciada_em: string | null
+          nome: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          clube_id: string
+          created_at?: string
+          criada_por?: string | null
+          data_fim?: string | null
+          data_inicio?: string | null
+          encerrada_em?: string | null
+          id?: string
+          iniciada_em?: string | null
+          nome: string
+          status?: string
+        }
+        Update: {
+          clube_id?: string
+          created_at?: string
+          criada_por?: string | null
+          data_fim?: string | null
+          data_inicio?: string | null
+          encerrada_em?: string | null
+          id?: string
+          iniciada_em?: string | null
+          nome?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clube_edicoes_clube_id_fkey"
+            columns: ["clube_id"]
+            isOneToOne: false
+            referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clube_gamificacao: {
         Row: {
           clube_id: string
@@ -1004,6 +1135,7 @@ export type Database = {
           clube_id: string
           data_fim_sugerida: string | null
           data_inicio_sugerida: string | null
+          edicao_id: string
           id: string
           obra_id: string
           ordem: number
@@ -1013,6 +1145,7 @@ export type Database = {
           clube_id: string
           data_fim_sugerida?: string | null
           data_inicio_sugerida?: string | null
+          edicao_id: string
           id?: string
           obra_id: string
           ordem: number
@@ -1021,6 +1154,7 @@ export type Database = {
           clube_id?: string
           data_fim_sugerida?: string | null
           data_inicio_sugerida?: string | null
+          edicao_id?: string
           id?: string
           obra_id?: string
           ordem?: number
@@ -1031,6 +1165,13 @@ export type Database = {
             columns: ["clube_id"]
             isOneToOne: false
             referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clube_trilhas_edicao_id_fkey"
+            columns: ["edicao_id"]
+            isOneToOne: false
+            referencedRelation: "clube_edicoes"
             referencedColumns: ["id"]
           },
           {
@@ -1747,6 +1888,7 @@ export type Database = {
           created_at: string | null
           criador_id: string | null
           descricao: string | null
+          edicao_id: string | null
           fim_em: string | null
           gravado: boolean | null
           id: string
@@ -1764,6 +1906,7 @@ export type Database = {
           created_at?: string | null
           criador_id?: string | null
           descricao?: string | null
+          edicao_id?: string | null
           fim_em?: string | null
           gravado?: boolean | null
           id?: string
@@ -1780,6 +1923,7 @@ export type Database = {
           created_at?: string | null
           criador_id?: string | null
           descricao?: string | null
+          edicao_id?: string | null
           fim_em?: string | null
           gravado?: boolean | null
           id?: string
@@ -1797,6 +1941,13 @@ export type Database = {
             columns: ["clube_id"]
             isOneToOne: false
             referencedRelation: "clubes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eventos_edicao_id_fkey"
+            columns: ["edicao_id"]
+            isOneToOne: false
+            referencedRelation: "clube_edicoes"
             referencedColumns: ["id"]
           },
         ]
@@ -4826,9 +4977,17 @@ export type Database = {
         }
         Returns: string
       }
+      clube_cancelar_edicao: {
+        Args: { p_edicao_id: string }
+        Returns: undefined
+      }
       clube_cancelar_votacao_data: {
         Args: { p_votacao_id: string }
         Returns: boolean
+      }
+      clube_convidar_para_edicao: {
+        Args: { p_edicao_id: string; p_user_ids?: string[] }
+        Returns: number
       }
       clube_convite: {
         Args: { p_clube_id: string }
@@ -4845,6 +5004,15 @@ export type Database = {
           visibilidade: string
         }[]
       }
+      clube_criar_edicao: {
+        Args: {
+          p_clube_id: string
+          p_data_fim: string
+          p_data_inicio: string
+          p_nome: string
+        }
+        Returns: string
+      }
       clube_da_opcao_de_data: { Args: { p_opcao_id: string }; Returns: string }
       clube_da_votacao_data: { Args: { p_votacao_id: string }; Returns: string }
       clube_definir_pagina_publica: {
@@ -4852,6 +5020,25 @@ export type Database = {
         Returns: string
       }
       clube_e_privado: { Args: { _clube: string }; Returns: boolean }
+      clube_edicao_atual: { Args: { p_clube_id: string }; Returns: string }
+      clube_edicao_nome_valido: {
+        Args: { p_fim: string; p_inicio: string; p_nome: string }
+        Returns: string
+      }
+      clube_edicao_quem_fica: {
+        Args: { p_edicao_id: string }
+        Returns: {
+          fica: boolean
+          motivo: string
+          user_id: string
+        }[]
+      }
+      clube_edicoes_confere: {
+        Args: { p_clube_id: string; p_so_dono?: boolean }
+        Returns: undefined
+      }
+      clube_edicoes_do_membro: { Args: { p_clube_id: string }; Returns: Json }
+      clube_edicoes_painel: { Args: { p_clube_id: string }; Returns: Json }
       clube_encerrar_votacao_data: {
         Args: { p_opcao_id: string; p_votacao_id: string }
         Returns: string
@@ -4864,9 +5051,14 @@ export type Database = {
         Args: { p_clube_id: string; p_mensagem: string; p_titulo: string }
         Returns: string
       }
+      clube_iniciar_edicao: { Args: { p_edicao_id: string }; Returns: Json }
       clube_pagina_publica: { Args: { p_endereco: string }; Returns: Json }
       clube_painel_historico: { Args: { p_clube_id: string }; Returns: Json }
       clube_plano: { Args: { p_clube_id: string }; Returns: Json }
+      clube_responder_convite_edicao: {
+        Args: { p_aceita: boolean; p_edicao_id: string }
+        Returns: string
+      }
       clube_salvar_cronograma: {
         Args: {
           p_data_fim: string
@@ -4875,6 +5067,23 @@ export type Database = {
           p_trilha_id: string
         }
         Returns: number
+      }
+      clube_salvar_edicao: {
+        Args: {
+          p_data_fim: string
+          p_data_inicio: string
+          p_edicao_id: string
+          p_nome: string
+        }
+        Returns: undefined
+      }
+      clube_tem_recurso: {
+        Args: { p_clube_id: string; p_recurso: string }
+        Returns: boolean
+      }
+      clube_trazer_livro_para_edicao_atual: {
+        Args: { p_trilha_id: string }
+        Returns: undefined
       }
       clube_visao_geral: { Args: { p_clube_id: string }; Returns: Json }
       clube_votar_data: {

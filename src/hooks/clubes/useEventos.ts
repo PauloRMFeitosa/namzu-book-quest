@@ -1,3 +1,4 @@
+import { DA_EDICAO_ATUAL } from "@/lib/edicoes";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -32,8 +33,9 @@ export const useEventosClube = (clubeId: string | undefined) => {
     queryFn: async (): Promise<EventoClube[]> => {
       const { data: eventos, error } = await supabase
         .from("eventos")
-        .select("*")
+        .select(`*, ${DA_EDICAO_ATUAL.embutir}` as "*")
         .eq("clube_id", clubeId!)
+        .eq(DA_EDICAO_ATUAL.coluna, DA_EDICAO_ATUAL.valor)
         .order("inicio_em", { ascending: true });
       if (error) throw error;
       const ids = (eventos ?? []).map((e: any) => e.id);

@@ -24,6 +24,7 @@ import {
 import { useIsCurador } from "@/hooks/clubes/useClubeGestao";
 import { useFeatureFlags, type FeatureFlagKey } from "@/hooks/useFeatureFlags";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { EdicaoDoClube } from "@/components/clubes/shared/EdicaoDoClube";
 import { EntrarNoGrupo } from "@/components/clubes/shared/GrupoDoClube";
 
 const BASE_TABS: { value: string; label: string; flag: FeatureFlagKey }[] = [
@@ -135,6 +136,8 @@ const ClubeDetalhe = () => {
             />
 
             <EntrarNoGrupo clubeId={clube.id} habilitado={acessoTotal} />
+
+            <EdicaoDoClube clubeId={clube.id} habilitado={acessoTotal} />
 
             {canManage && (
               <Link

@@ -64,6 +64,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=
 - **Divulgação** — link do grupo do clube (tabela `clube_grupos`, só para quem faz parte), botão `EnviarNoWhatsApp` ao lado de cada "copiar para o grupo" e imagens do encontro e da trilha (`src/components/clubes/shared/`). O que cada rede permite e o que ainda falta está em `docs/divulgacao.md`.
 - **Roteiro "Primeiros passos"** — cartão no topo da Visão geral do painel do organizador (`src/components/clubes/painel-organizador/PrimeirosPassos.tsx`), para onde a criação do clube leva. Os passos e a regra de quando cada um fica feito estão em `src/lib/primeirosPassos.ts`. Função nova que o organizador precise conhecer entra como passo ali. Ver `docs/primeiros-passos.md`.
 - **Planos do organizador** — Admin > Planos (`src/pages/admin/tabs/PlanosTab.tsx`), com criação e edição em `/admin/planos/novo` e `/admin/planos/:id`. O catálogo de recursos e a lógica ficam em `src/lib/planos.ts`. Os limites de clubes, membros e co-curadores valem no app e são recusados pelo banco (uso em `src/lib/planoDoClube.ts`); os recursos e o limite de IA ainda não bloqueiam nada. A situação e as próximas etapas estão em `docs/planos.md`.
+- **Edições do clube** — períodos do clube com nome, começo e fim ("Ano de 2026"), cada um com seus membros, sua trilha e seus encontros. O organizador gere em Painel > Edições (`src/components/clubes/painel-organizador/EdicoesDoPainel.tsx`); a lógica fica em `src/lib/edicoes.ts`. É recurso do plano Profissional (`edicoes`). `clube_membros` continua sendo quem faz parte agora; `clube_edicao_membros` guarda quem participou de cada edição. Consulta nova que liste livros da trilha ou encontros do clube usa o filtro `DA_EDICAO_ATUAL`. "Edição" do clube não é a edição do livro (tabela `edicoes`). Ver `docs/edicoes.md`.
 - **`src/pages/clubes/PainelOrganizador.tsx`** — Painel do organizador, em `/clubes/:id/painel?secao=`. Usa a mesma moldura do Admin (`src/components/painel/CascaDoPainel.tsx`) e reaproveita os componentes do clube (`VisaoGeralTab`, `MembrosTab`, `TrilhaGestao`, `EventosTab`). Toda tela de gestão do clube entra aqui, não como aba da página do clube, que fica só com o que o membro usa. As pendências e o histórico estão em `src/lib/painelOrganizador.ts`.
 
 ### Configuração do React Query
@@ -189,6 +190,7 @@ onOpenChange(false);
 | `AtaDialog.tsx` | `draft-ata-{eventoId}` (só enquanto há alteração não salva) |
 | `pages/clubes/AbrirVotacaoData.tsx` (página) | `draft-votacao-data-{clubeId}` |
 | `pages/clubes/CriarAviso.tsx` (página) | `draft-aviso-{clubeId}` |
+| `pages/clubes/CriarEdicao.tsx` (página) | `draft-edicao-{clubeId}` |
 | `pages/admin/EditarPlano.tsx` (página, só na criação) | `draft-plano` |
 | `pages/admin/NovaCargaAcervo.tsx` (página) | `draft-carga-acervo` |
 | `pages/admin/NovoReprocessamento.tsx` (página) | `draft-reprocessamento` |

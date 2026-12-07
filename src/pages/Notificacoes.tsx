@@ -23,6 +23,7 @@ const TIPO_CONFIG: Record<string, { icon: React.ElementType; cor: string; label:
   clube_lembrete_evento:{ icon: BellRing,      cor: "text-violet-500",  label: "Lembrete"     },
   clube_votacao_data:   { icon: CalendarDays,  cor: "text-primary",     label: "Votação de data" },
   clube_aviso:          { icon: Megaphone,     cor: "text-accent",      label: "Aviso do clube" },
+  clube_edicao_convite: { icon: CalendarDays,  cor: "text-primary",     label: "Nova edição do clube" },
   conquista:            { icon: Trophy,        cor: "text-yellow-500",  label: "Conquista"    },
 };
 const TIPO_DEFAULT = { icon: Bell, cor: "text-primary", label: "Aviso" };
