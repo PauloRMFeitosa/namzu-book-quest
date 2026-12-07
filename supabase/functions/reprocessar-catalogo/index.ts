@@ -79,6 +79,7 @@ interface ObraDoBanco {
   titulo_original: string;
   sinopse_padrao: string | null;
   capa_padrao_url: string | null;
+  capa_origem: string | null;
   idioma_original: string | null;
   idioma_conferido_em: string | null;
   ano_primeira_publicacao: number | null;
@@ -290,7 +291,7 @@ async function processarObra(
   const { data, error } = await db
     .from("obras")
     .select(
-      `id, titulo_original, sinopse_padrao, capa_padrao_url, idioma_original, idioma_conferido_em, ano_primeira_publicacao, metadata_source,
+      `id, titulo_original, sinopse_padrao, capa_padrao_url, capa_origem, idioma_original, idioma_conferido_em, ano_primeira_publicacao, metadata_source,
        edicoes(id, isbn_13, editora, num_paginas, capa_url),
        obra_autores(ordem, autores(nome_completo)),
        obra_generos(genero_id)`,
@@ -317,7 +318,8 @@ async function processarObra(
   const tem: Record<Campo, boolean> = {
     generos: (o.obra_generos ?? []).length > 0,
     sinopse: (o.sinopse_padrao ?? "").trim().length >= 40,
-    capa: !!o.capa_padrao_url?.trim(),
+    // Foto enviada pelo leitor é provisória: a capa de uma fonte entra no lugar (docs/capa-do-livro.md).
+    capa: !!o.capa_padrao_url?.trim() && o.capa_origem !== "leitor",
     ano: o.ano_primeira_publicacao != null,
     paginas: edicoes.some((e) => (e.num_paginas ?? 0) > 0),
     autores: obra.autores.length > 0,
@@ -405,7 +407,10 @@ async function processarObra(
   }
   const mudouAlgo = Object.keys(preencheu).length > 0;
   if (preencheu.sinopse) paraObra.sinopse_padrao = novo.sinopse;
-  if (preencheu.capa) paraObra.capa_padrao_url = novo.capa;
+  if (preencheu.capa) {
+    paraObra.capa_padrao_url = novo.capa;
+    paraObra.capa_origem = null;
+  }
   if (preencheu.ano) paraObra.ano_primeira_publicacao = novo.ano;
   if (mudouAlgo && !o.metadata_source) paraObra.metadata_source = Object.values(preencheu)[0];
   const { error: erroObra } = await db.from("obras").update(paraObra).eq("id", o.id);

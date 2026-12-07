@@ -21,6 +21,9 @@ import { CitacaoShareModal } from "@/components/CitacaoShareModal";
 import type { Citacao } from "@/hooks/useCitacoes";
 import { invalidateLeituras } from "@/lib/queryInvalidation";
 import { resolverCapa } from "@/lib/capaLivro";
+import { situacaoDaCapa } from "@/lib/capaDoLivro";
+import { EnviarCapaDoLivro } from "@/components/livros/EnviarCapaDoLivro";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { ConclusaoLivroModal } from "@/components/avaliacoes/ConclusaoLivroModal";
 import { AvaliacaoModal } from "@/components/avaliacoes/AvaliacaoModal";
 
@@ -75,6 +78,7 @@ const ObraDetalhe = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const { isAdmin } = useIsAdmin();
   const [adicionando, setAdicionando] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [confirmIniciarOpen, setConfirmIniciarOpen] = useState(false);
@@ -91,7 +95,7 @@ const ObraDetalhe = () => {
       const { data, error } = await supabase
         .from("obras")
         .select(
-          `id, titulo_original, sinopse_padrao, capa_padrao_url, ano_primeira_publicacao, idioma_original,
+          `id, titulo_original, sinopse_padrao, capa_padrao_url, capa_origem, capa_enviada_por, ano_primeira_publicacao, idioma_original,
            obra_autores(ordem, autores(id, nome_completo)),
            edicoes(id, editora, num_paginas, capa_url, isbn_13, idioma),
            obra_generos(generos(id, nome, slug))`,
@@ -270,6 +274,8 @@ const ObraDetalhe = () => {
   if (!obra) return <p className="text-muted-foreground">Livro não encontrado.</p>;
 
   const capa = resolverCapa(obra.capa_padrao_url, obra.edicoes?.[0]?.capa_url);
+  // Livro sem capa: o leitor pode enviar a foto (docs/capa-do-livro.md).
+  const capaDoLeitor = situacaoDaCapa(obra, user?.id, isAdmin);
 
   return (
     <div className="flex flex-col gap-6">
@@ -369,13 +375,27 @@ const ObraDetalhe = () => {
 
       {/* Cabeçalho */}
       <div className="flex gap-4">
-        {capa ? (
-          <img src={capa} alt="" className="w-32 h-48 rounded-xl object-cover shadow-elevated" />
-        ) : (
-          <div className="w-32 h-48 rounded-xl bg-secondary flex items-center justify-center">
-            <BookOpen className="w-10 h-10 text-primary" />
-          </div>
-        )}
+        <div className="flex flex-col gap-2 w-32 shrink-0">
+          {capa ? (
+            <img src={capa} alt="" className="w-32 h-48 rounded-xl object-cover shadow-elevated" />
+          ) : (
+            <div className="w-32 h-48 rounded-xl bg-secondary flex items-center justify-center">
+              <BookOpen className="w-10 h-10 text-primary" />
+            </div>
+          )}
+          {capaDoLeitor !== "nenhuma" && (
+            <EnviarCapaDoLivro
+              obraId={obra.id}
+              titulo={obra.titulo_original}
+              rotulo={capaDoLeitor === "enviar" ? "Enviar capa" : "Trocar capa"}
+              className="w-full gap-1.5 rounded-xl"
+              aoEnviar={() => {
+                qc.invalidateQueries({ queryKey: ["obra-detalhe", id] });
+                invalidateLeituras(qc);
+              }}
+            />
+          )}
+        </div>
         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
           <h1 className="text-xl font-bold leading-tight">{obra.titulo_original}</h1>
           {autores.length > 0 && (

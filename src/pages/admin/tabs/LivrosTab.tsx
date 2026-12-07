@@ -244,7 +244,13 @@ export const LivrosTab = () => {
     setSaving(true);
     const { error } = await (supabase as any)
       .from("obras")
-      .update({ ...buildPayload(), slug, updated_at: new Date().toISOString() })
+      .update({
+        ...buildPayload(),
+        slug,
+        updated_at: new Date().toISOString(),
+        // Capa trocada pelo admin deixa de ser a foto provisória do leitor (docs/capa-do-livro.md).
+        ...((form.capa_url.trim() || null) !== (editing.capa_padrao_url ?? null) ? { capa_origem: null } : {}),
+      })
       .eq("id", editing.id);
     if (error) {
       setSaving(false);
