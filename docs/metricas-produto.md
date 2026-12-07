@@ -50,6 +50,7 @@ Gravados por `registrarEvento` em `src/services/analytics.ts`. Só usuário loga
 | `edicao_convites_enviados` | Organizador convidou membros para a edição | `total`. `todos`: `true` quando foi o botão de convidar todos |
 | `edicao_convite_respondido` | Membro respondeu ao convite da edição | `aceita`: `true` ou `false` |
 | `edicao_iniciada` | Organizador iniciou a edição | `ficaram`, `sairam` |
+| `capa_do_livro_enviada` | Foto da capa de um livro aceita pela conferência e salva | `provisoria`: `false` quando foi o admin |
 
 Regras para evento novo:
 

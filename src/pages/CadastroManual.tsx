@@ -24,7 +24,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { criarUsuarioLeitura } from "@/hooks/leituras/useLeituraActions";
 import { invalidateLeituras } from "@/lib/queryInvalidation";
 import { toast } from "sonner";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { Loader2, ArrowLeft, X } from "lucide-react";
+import { EnviarCapaDoLivro } from "@/components/livros/EnviarCapaDoLivro";
+import { enviarCapaDoLivro } from "@/services/capaDoLivro";
 
 const obraSchema = z.object({
   titulo: z.string().trim().min(1, "Título obrigatório").max(300),
@@ -78,6 +80,8 @@ const CadastroManual = () => {
   const [obraIdioma, setObraIdioma] = useState("pt-BR");
   const [obraSinopse, setObraSinopse] = useState("");
   const [obraCapa, setObraCapa] = useState("");
+  // Foto da capa já recortada; é enviada para a conferência depois que a obra existe.
+  const [obraCapaFoto, setObraCapaFoto] = useState("");
   const [obraStatus, setObraStatus] = useState<"quero_ler" | "lendo" | "concluido">(
     "quero_ler",
   );
@@ -113,6 +117,7 @@ const CadastroManual = () => {
     setObraAno("");
     setObraSinopse("");
     setObraCapa("");
+    setObraCapaFoto("");
     setObraEditora("");
     setObraFormato("fisico_brochura");
     setObraPaginas("");
@@ -192,7 +197,13 @@ const CadastroManual = () => {
         }
       }
 
-      toast.success("Obra cadastrada");
+      // A foto só vira capa se a conferência aceitar; o cadastro vale de qualquer jeito.
+      const capaEnviada = obraCapaFoto ? await enviarCapaDoLivro(obraId, obraCapaFoto) : null;
+      if (capaEnviada && capaEnviada.ok === false) {
+        toast.warning(`Obra cadastrada, mas a foto da capa não entrou: ${capaEnviada.motivo}`, { duration: 9000 });
+      } else {
+        toast.success("Obra cadastrada");
+      }
       invalidateLeituras(qc);
 
       if (acaoDepois === "ver") {
@@ -367,6 +378,33 @@ const CadastroManual = () => {
                 className="w-20 h-28 rounded-md object-cover mt-1"
               />
             )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Ou envie uma foto da capa</Label>
+            {obraCapaFoto && (
+              <div className="relative w-20">
+                <img src={obraCapaFoto} alt="Foto da capa escolhida" className="w-20 h-[120px] rounded-md object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setObraCapaFoto("")}
+                  className="absolute -top-2 -right-2 bg-background border border-border rounded-full p-1 shadow"
+                  aria-label="Remover foto da capa"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+            <div>
+              <EnviarCapaDoLivro
+                titulo={obraTitulo.trim() || "o livro"}
+                rotulo={obraCapaFoto ? "Trocar foto" : "Escolher foto"}
+                aoRecortar={setObraCapaFoto}
+                className="gap-1.5"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Só a capa da frente, com o título legível. A foto é conferida quando você salva.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">

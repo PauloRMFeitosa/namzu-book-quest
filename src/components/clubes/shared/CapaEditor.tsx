@@ -5,8 +5,9 @@ import { Slider } from "@/components/ui/slider";
 import { CAPA_QUALIDADE, tamanhoDaCapa } from "@/lib/capaDoClube";
 
 /**
- * Editor de capa com proporção 16:10 (mesma do card).
- * Permite arrastar, dar zoom e gera o JPEG final já recortado.
+ * Editor de capa: arrastar, dar zoom e gerar o JPEG final já recortado.
+ * Por padrão recorta em 16:10 (capa do clube). A capa do livro usa o mesmo
+ * editor com outra proporção (`aspecto`, `tamanho`, `semPrevias`).
  */
 
 export const CAPA_ASPECT_W = 16;
@@ -17,6 +18,12 @@ interface Props {
   src: string;
   /** Callback com a imagem cropada (data URL JPEG) */
   onCropped: (dataUrl: string) => void;
+  /** Proporção do recorte. Padrão: 16:10. */
+  aspecto?: { w: number; h: number };
+  /** Tamanho final do arquivo a partir do recorte. Padrão: o da capa do clube. */
+  tamanho?: (larguraDoRecorte: number, alturaDoRecorte: number) => { largura: number; altura: number };
+  /** Esconde as prévias do card e da página do clube. */
+  semPrevias?: boolean;
 }
 
 interface ImgState {
@@ -26,7 +33,13 @@ interface ImgState {
   baseScale: number;
 }
 
-export const CapaEditor = ({ src, onCropped }: Props) => {
+export const CapaEditor = ({
+  src,
+  onCropped,
+  aspecto = { w: CAPA_ASPECT_W, h: CAPA_ASPECT_H },
+  tamanho = tamanhoDaCapa,
+  semPrevias = false,
+}: Props) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [boxW, setBoxW] = useState(0);
@@ -35,7 +48,7 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
 
-  const boxH = boxW * (CAPA_ASPECT_H / CAPA_ASPECT_W);
+  const boxH = boxW * (aspecto.h / aspecto.w);
 
   // Observa largura disponível
   useEffect(() => {
@@ -111,7 +124,7 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
     const effScale = img.baseScale * zoom;
     const cropW = boxW / effScale;
     const cropH = boxH / effScale;
-    const { largura, altura } = tamanhoDaCapa(cropW, cropH);
+    const { largura, altura } = tamanho(cropW, cropH);
     const canvas = document.createElement("canvas");
     canvas.width = largura;
     canvas.height = altura;
@@ -132,7 +145,7 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(sourceImg, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/jpeg", CAPA_QUALIDADE);
-  }, [img, boxW, boxH, zoom, offset]);
+  }, [img, boxW, boxH, zoom, offset, tamanho]);
 
   // Atualiza preview em tempo real
   const [preview, setPreview] = useState<string>("");
@@ -160,7 +173,7 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
       <div
         ref={containerRef}
         className="relative w-full rounded-lg overflow-hidden bg-secondary border border-border/60 select-none touch-none"
-        style={{ aspectRatio: `${CAPA_ASPECT_W} / ${CAPA_ASPECT_H}` }}
+        style={{ aspectRatio: `${aspecto.w} / ${aspecto.h}` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -217,7 +230,7 @@ export const CapaEditor = ({ src, onCropped }: Props) => {
       </div>
 
       {/* Previews */}
-      {preview && (
+      {preview && !semPrevias && (
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Card</span>

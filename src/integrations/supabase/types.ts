@@ -3199,6 +3199,9 @@ export type Database = {
       obras: {
         Row: {
           ano_primeira_publicacao: number | null
+          capa_enviada_em: string | null
+          capa_enviada_por: string | null
+          capa_origem: string | null
           capa_padrao_url: string | null
           created_at: string | null
           id: string
@@ -3216,6 +3219,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           ano_primeira_publicacao?: number | null
+          capa_enviada_em?: string | null
+          capa_enviada_por?: string | null
+          capa_origem?: string | null
           capa_padrao_url?: string | null
           created_at?: string | null
           id?: string
@@ -3232,6 +3238,9 @@ export type Database = {
         }
         Update: {
           ano_primeira_publicacao?: number | null
+          capa_enviada_em?: string | null
+          capa_enviada_por?: string | null
+          capa_origem?: string | null
           capa_padrao_url?: string | null
           created_at?: string | null
           id?: string

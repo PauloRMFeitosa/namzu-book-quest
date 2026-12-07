@@ -7,28 +7,11 @@ import { CapaEditor } from "./CapaEditor";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { CAPA_BUCKET, caminhoDaCapa } from "@/lib/capaDoClube";
+import { arquivoParaDataUrl, converterHeicParaJpeg, ehHeic, tamanhoDaImagem } from "@/lib/imagemDoArquivo";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10MB
 const ACCEPTED = /^image\/(jpeg|jpg|png|webp|heic|heif)$/i;
 const ACCEPTED_EXT = /\.(jpe?g|png|webp|heic|heif)$/i;
-
-const isHeic = (file: File) =>
-  /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
-
-const convertHeicToJpegFile = async (file: File): Promise<File> => {
-  const { default: heic2any } = await import("heic2any");
-  const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
-  const blob = Array.isArray(converted) ? converted[0] : converted;
-  return new File([blob], file.name.replace(/\.(heic|heif)$/i, ".jpg"), { type: "image/jpeg" });
-};
-
-const fileToDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new Error("Não foi possível carregar a imagem"));
-    r.readAsDataURL(file);
-  });
 
 const dataUrlToBlob = (dataUrl: string): Blob => {
   const [meta, b64] = dataUrl.split(",");
@@ -65,19 +48,10 @@ export const CapaUploader = ({ value, onChange }: Props) => {
     }
     setLoading(true);
     try {
-      const prepared = isHeic(file) ? await convertHeicToJpegFile(file) : file;
-      const dataUrl = await fileToDataUrl(prepared);
-      // valida dimensão mínima
-      await new Promise<void>((resolve, reject) => {
-        const i = new Image();
-        i.onload = () => {
-          if (i.naturalWidth < 320 || i.naturalHeight < 200) {
-            reject(new Error("Imagem muito pequena. Use ao menos 320×200px."));
-          } else resolve();
-        };
-        i.onerror = () => reject(new Error("Não foi possível ler esta imagem"));
-        i.src = dataUrl;
-      });
+      const prepared = ehHeic(file) ? await converterHeicParaJpeg(file) : file;
+      const dataUrl = await arquivoParaDataUrl(prepared);
+      const { largura, altura } = await tamanhoDaImagem(dataUrl);
+      if (largura < 320 || altura < 200) throw new Error("Imagem muito pequena. Use ao menos 320×200px.");
       setSource(dataUrl);
       setCropped("");
       setEditorOpen(true);

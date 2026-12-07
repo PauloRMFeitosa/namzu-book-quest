@@ -2,6 +2,8 @@
 
 As funções de IA (`clube-ai` e `leitura-copiloto`) chamam modelos Gemini pela **API do Google**, pelo endereço compatível com a OpenAI. O código comum fica em `supabase/functions/_shared/ia.ts`.
 
+A função `enviar-capa-livro` usa o mesmo módulo para conferir a foto da capa de um livro: `chamarIA` aceita uma imagem junto do texto (`imagem: { mime, base64 }`). Ver `docs/capa-do-livro.md`.
+
 ## Segredos das Edge Functions
 
 Ficam no Supabase, em Edge Functions > Secrets. Nunca no repositório nem no app.

@@ -63,3 +63,6 @@ verify_jwt = false
 
 [functions.reprocessar-catalogo]
 verify_jwt = false
+
+[functions.enviar-capa-livro]
+verify_jwt = false

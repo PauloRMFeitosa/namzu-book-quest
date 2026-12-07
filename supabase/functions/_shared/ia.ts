@@ -24,6 +24,8 @@ export interface PedidoIA {
   nivel: NivelDoModelo;
   system: string;
   user: string;
+  /** Imagem enviada junto do texto (JPEG, PNG ou WEBP em base64, sem o prefixo `data:`). */
+  imagem?: { mime: string; base64: string };
   /** Quando informado, a resposta vem como objeto JSON neste formato. */
   json_schema?: unknown;
 }
@@ -80,7 +82,15 @@ export function montarCorpo(config: ConfiguracaoIA, pedido: PedidoIA, comFormato
     model: config.modelos[pedido.nivel],
     messages: [
       { role: "system", content: pedido.system },
-      { role: "user", content: pedido.user + instrucaoJson },
+      {
+        role: "user",
+        content: pedido.imagem
+          ? [
+              { type: "text", text: pedido.user + instrucaoJson },
+              { type: "image_url", image_url: { url: `data:${pedido.imagem.mime};base64,${pedido.imagem.base64}` } },
+            ]
+          : pedido.user + instrucaoJson,
+      },
     ],
   };
   if (querJson && comFormato) {

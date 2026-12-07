@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 // estão em docs/metricas-produto.md.
 
 export type EventoProduto =
+  | "capa_do_livro_enviada"
   | "clube_criado"
   | "convite_gerado"
   | "membro_entrou"
