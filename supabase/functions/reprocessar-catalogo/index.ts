@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { autorizarAdminOuCron } from "../_shared/auth.ts";
-import { capaDoOpenLibrary, diaDaCota, lerConfig, reservaDaEdicaoOpenLibrary } from "../_shared/importacaoAcervo.ts";
+import { capaDoOpenLibrary, diaDaCota, lerConfig, normalizarNome, reservaDaEdicaoOpenLibrary } from "../_shared/importacaoAcervo.ts";
 import {
   type Achado,
   achadoDoGoogle,
@@ -27,11 +27,13 @@ import {
   escolherCandidato,
   type Fonte,
   fonteAjuda,
+  FONTES,
   generosConhecidos,
   lerLacunas,
   notaDaObra,
   type ObraAlvo,
   ordenarFontes,
+  planoDeLimpezaDeGeneros,
   rotulosDasEntidades,
   sinopseDaWikipedia,
   sinopseDoOpenLibrary,
@@ -78,6 +80,7 @@ interface ObraDoBanco {
   sinopse_padrao: string | null;
   capa_padrao_url: string | null;
   idioma_original: string | null;
+  idioma_conferido_em: string | null;
   ano_primeira_publicacao: number | null;
   metadata_source: string | null;
   edicoes: Edicao[];
@@ -197,6 +200,7 @@ async function consultarWikipedia(obra: ObraAlvo): Promise<Achado | null> {
   const achado: Achado = {
     generos: generosConhecidos(escolhido.generos.map((q) => rotulos[q]).filter(Boolean)),
     ano: escolhido.ano,
+    idioma: escolhido.idioma,
     id_externo: escolhido.qid,
   };
   if (escolhido.paginaPt) {
@@ -208,18 +212,20 @@ async function consultarWikipedia(obra: ObraAlvo): Promise<Achado | null> {
 
 // ── Gravação ──
 
+async function idDoGenero(db: SupabaseClient, nome: string): Promise<string | null> {
+  const slug = slugDoGenero(nome);
+  if (!slug) return null;
+  const { data: existente } = await db.from("generos").select("id").eq("slug", slug).maybeSingle();
+  if (existente?.id) return existente.id;
+  const { data: novo } = await db.from("generos").insert({ nome, slug }).select("id").maybeSingle();
+  // Outra execução pode ter criado o gênero no mesmo instante.
+  return novo?.id ?? (await db.from("generos").select("id").eq("slug", slug).maybeSingle()).data?.id ?? null;
+}
+
 async function gravarGeneros(db: SupabaseClient, obraId: string, nomes: string[]): Promise<boolean> {
   const ids: string[] = [];
   for (const nome of nomes) {
-    const slug = slugDoGenero(nome);
-    if (!slug) continue;
-    const { data: existente } = await db.from("generos").select("id").eq("slug", slug).maybeSingle();
-    let id: string | null = existente?.id ?? null;
-    if (!id) {
-      const { data: novo } = await db.from("generos").insert({ nome, slug }).select("id").maybeSingle();
-      // Outra execução pode ter criado o gênero no mesmo instante.
-      id = novo?.id ?? (await db.from("generos").select("id").eq("slug", slug).maybeSingle()).data?.id ?? null;
-    }
+    const id = await idDoGenero(db, nome);
     if (id) ids.push(id);
   }
   if (!ids.length) return false;
@@ -227,6 +233,43 @@ async function gravarGeneros(db: SupabaseClient, obraId: string, nomes: string[]
     .from("obra_generos")
     .upsert(ids.map((genero_id) => ({ obra_id: obraId, genero_id })), { onConflict: "obra_id,genero_id", ignoreDuplicates: true });
   return !error;
+}
+
+/** Acha o autor pelo nome ou cadastra, como a importação do acervo faz. */
+async function idDoAutor(db: SupabaseClient, nome: string): Promise<string | null> {
+  const normalizado = normalizarNome(nome);
+  if (!normalizado) return null;
+  const { data: existente } = await db.from("autores").select("id").eq("nome_normalizado", normalizado).limit(1).maybeSingle();
+  if (existente?.id) return existente.id;
+  const partes = nome.trim().split(/\s+/);
+  const ordenacao = partes.length > 1 ? `${partes[partes.length - 1]}, ${partes.slice(0, -1).join(" ")}` : nome.trim();
+  const { data } = await db
+    .from("autores")
+    .insert({ nome_completo: nome.trim(), nome_ordenacao: ordenacao, nome_normalizado: normalizado, nome_cadastro: nome.trim() })
+    .select("id")
+    .maybeSingle();
+  return data?.id ?? null;
+}
+
+async function gravarAutores(db: SupabaseClient, obraId: string, nomes: string[]): Promise<boolean> {
+  let ordem = 1;
+  for (const nome of nomes) {
+    const id = await idDoAutor(db, nome);
+    if (!id) continue;
+    const { error } = await db
+      .from("obra_autores")
+      .upsert({ obra_id: obraId, autor_id: id, funcao: "autor", ordem }, { onConflict: "obra_id,autor_id,funcao" });
+    if (!error) ordem++;
+  }
+  return ordem > 1;
+}
+
+const semEditoraInformada = (editora: string | null | undefined) => !editora?.trim() || editora.trim() === "Não informada";
+const chaveDaEditora = (editora: string) => normalizarNome(editora.replace(/\b(editora|edicoes|edições|grupo|ltda|s\.?a\.?)\b/gi, ""));
+/** A mesma editora, tolerando "Editora X" contra "X" e nomes que um contém o outro. */
+function mesmaEditora(a: string, b: string): boolean {
+  const [x, y] = [chaveDaEditora(a), chaveDaEditora(b)];
+  return !!x && !!y && (x.includes(y) || y.includes(x));
 }
 
 interface ResultadoDoItem {
@@ -247,7 +290,7 @@ async function processarObra(
   const { data, error } = await db
     .from("obras")
     .select(
-      `id, titulo_original, sinopse_padrao, capa_padrao_url, idioma_original, ano_primeira_publicacao, metadata_source,
+      `id, titulo_original, sinopse_padrao, capa_padrao_url, idioma_original, idioma_conferido_em, ano_primeira_publicacao, metadata_source,
        edicoes(id, isbn_13, editora, num_paginas, capa_url),
        obra_autores(ordem, autores(nome_completo)),
        obra_generos(genero_id)`,
@@ -277,6 +320,10 @@ async function processarObra(
     capa: !!o.capa_padrao_url?.trim(),
     ano: o.ano_primeira_publicacao != null,
     paginas: edicoes.some((e) => (e.num_paginas ?? 0) > 0),
+    autores: obra.autores.length > 0,
+    isbn: !!edicaoComIsbn,
+    // Só o que está como português precisa ser conferido: obra traduzida nasce assim.
+    idioma: !!o.idioma_conferido_em || !/^p[tr]/i.test(o.idioma_original ?? ""),
   };
   const emFalta = () => CAMPOS.filter((c) => !tem[c]);
   const procurando = () => pedidos.filter((c) => !tem[c]);
@@ -288,7 +335,9 @@ async function processarObra(
   let editora: string | null = null;
 
   if (!procurando().length) avisos.push("Já estava completa quando chegou a vez dela.");
-  if (!obra.isbn && procurando().length) avisos.push("Sem ISBN: busca pelo título e pelo autor.");
+  if (!obra.isbn && procurando().some((c) => c !== "idioma")) avisos.push("Sem ISBN: busca pelo título e pelo autor.");
+  if (!obra.isbn && procurando().includes("autores")) avisos.push("O autor só é buscado pelo ISBN.");
+  if (!obra.isbn && !obra.autores.length && procurando().includes("isbn")) avisos.push("O ISBN só é buscado para obra com autor.");
 
   for (const fonte of fontes) {
     if (!fonteAjuda(fonte, procurando(), obra)) continue;
@@ -319,8 +368,42 @@ async function processarObra(
     tem.generos = false;
   }
 
+  if (novo.autores && !(await gravarAutores(db, o.id, novo.autores))) {
+    delete preencheu.autores;
+    tem.autores = false;
+  }
+
+  // ISBN: entra na edição que a obra já tem, se for da mesma editora e se o
+  // número não estiver em outra edição do catálogo (seria obra repetida).
+  if (novo.isbn) {
+    let motivo: string | null = null;
+    if (!edicaoAlvo) motivo = "a obra não tem edição cadastrada";
+    else if (!semEditoraInformada(edicaoAlvo.editora) && editora && !mesmaEditora(edicaoAlvo.editora!, editora)) {
+      motivo = `é da editora ${editora}, e a edição do catálogo é da ${edicaoAlvo.editora}`;
+    } else {
+      const { data: repetida } = await db.from("edicoes").select("id").eq("isbn_13", novo.isbn).limit(1).maybeSingle();
+      if (repetida) motivo = "já está em outra edição do catálogo (pode ser obra repetida)";
+    }
+    if (motivo) {
+      avisos.push(`ISBN ${novo.isbn} não entrou: ${motivo}.`);
+      delete preencheu.isbn;
+      tem.isbn = false;
+    }
+  }
+
+  const agora = new Date().toISOString();
+  const paraObra: Record<string, unknown> = { metadata_checked_at: agora };
+  // Idioma: a Wikipedia confirmou o português ou trouxe o idioma original.
+  if (novo.idioma) {
+    paraObra.idioma_conferido_em = agora;
+    if (novo.idioma === "pt") {
+      delete preencheu.idioma;
+      avisos.push("Idioma conferido: a obra é mesmo em português.");
+    } else {
+      paraObra.idioma_original = novo.idioma;
+    }
+  }
   const mudouAlgo = Object.keys(preencheu).length > 0;
-  const paraObra: Record<string, unknown> = { metadata_checked_at: new Date().toISOString() };
   if (preencheu.sinopse) paraObra.sinopse_padrao = novo.sinopse;
   if (preencheu.capa) paraObra.capa_padrao_url = novo.capa;
   if (preencheu.ano) paraObra.ano_primeira_publicacao = novo.ano;
@@ -332,8 +415,8 @@ async function processarObra(
     const paraEdicao: Record<string, unknown> = {};
     if (preencheu.paginas) paraEdicao.num_paginas = novo.paginas;
     if (preencheu.capa && !edicaoAlvo.capa_url) paraEdicao.capa_url = novo.capa;
-    const semEditora = !edicaoAlvo.editora?.trim() || edicaoAlvo.editora === "Não informada";
-    if (semEditora && editora && obra.isbn) paraEdicao.editora = editora;
+    if (preencheu.isbn) paraEdicao.isbn_13 = novo.isbn;
+    if (semEditoraInformada(edicaoAlvo.editora) && editora && (obra.isbn || preencheu.isbn)) paraEdicao.editora = editora;
     if (Object.keys(paraEdicao).length) {
       paraEdicao.atualizado_em = new Date().toISOString();
       const { error: erroEdicao } = await db.from("edicoes").update(paraEdicao).eq("id", edicaoAlvo.id);
@@ -357,6 +440,107 @@ async function processarObra(
     }),
     observacao: avisos.length ? avisos.join(" ").slice(0, 500) : null,
   };
+}
+
+// ── Uma obra só ──
+// Pedido da página da obra no Admin: processa na hora, com as três fontes, tudo
+// o que falta nela. Fica no histórico como um reprocessamento de uma obra.
+
+async function reprocessarUmaObra(db: SupabaseClient, obraId: string, usuarioId: string | null) {
+  const { data: execucaoId, error } = await db.rpc("reprocessamento_da_obra", { p_obra: obraId, p_usuario: usuarioId });
+  if (error) throw new Error(error.message);
+  const chave = { execucao_id: execucaoId as string, obra_id: obraId };
+  const cota = new Cota(db);
+  await cota.carregar();
+  try {
+    let r: ResultadoDoItem;
+    try {
+      r = await processarObra(db, obraId, CAMPOS, FONTES, cota);
+    } catch (e) {
+      if (!(e instanceof CotaDoGoogleAcabou)) throw e;
+      r = await processarObra(db, obraId, CAMPOS, FONTES.filter((f) => f !== "google_books"), cota);
+      r.observacao = ["A cota do Google Books acabou por hoje: usei só as outras fontes.", r.observacao].filter(Boolean).join(" ").slice(0, 500);
+    }
+    await db
+      .from("reprocessamento_itens")
+      .update({
+        status: r.status,
+        preencheu: r.preencheu,
+        consultou: r.consultou,
+        nota_depois: r.nota_depois,
+        observacao: r.observacao,
+        processado_em: new Date().toISOString(),
+      })
+      .match(chave);
+    return { execucao_id: execucaoId, obra_id: obraId, status: r.status, preencheu: r.preencheu, consultou: r.consultou, observacao: r.observacao };
+  } catch (e) {
+    const observacao = String((e as Error).message ?? e).slice(0, 500);
+    await db.from("reprocessamento_itens").update({ status: "erro", observacao, processado_em: new Date().toISOString() }).match(chave);
+    return { execucao_id: execucaoId, obra_id: obraId, status: "erro", preencheu: {}, consultou: [], observacao };
+  }
+}
+
+// ── Limpeza dos gêneros que entraram sem filtro ──
+
+async function lerTudo<T>(db: SupabaseClient, tabela: string, colunas: string, ordem: string): Promise<T[]> {
+  const linhas: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await db.from(tabela).select(colunas).order(ordem).range(de, de + 999);
+    if (error) throw new Error(error.message);
+    linhas.push(...((data ?? []) as T[]));
+    if ((data ?? []).length < 1000) return linhas;
+  }
+}
+
+async function limparGeneros(db: SupabaseClient, aplicar: boolean) {
+  const generos = await lerTudo<{ id: string; nome: string }>(db, "generos", "id, nome", "id");
+  const interesses = await lerTudo<{ genero_id: string }>(db, "interesses_generos", "genero_id", "genero_id");
+  const plano = planoDeLimpezaDeGeneros(generos, interesses.map((i) => i.genero_id));
+
+  const vinculos = await lerTudo<{ obra_id: string; genero_id: string }>(db, "obra_generos", "obra_id, genero_id", "obra_id");
+  const destino = new Map(plano.trocar.map((g) => [g.id, g.para]));
+  const somem = new Set(plano.remover.map((g) => g.id));
+  const porObra = new Map<string, string[]>();
+  for (const v of vinculos) porObra.set(v.obra_id, [...(porObra.get(v.obra_id) ?? []), v.genero_id]);
+  let obrasQueMudam = 0;
+  let obrasSemGenero = 0;
+  for (const ids of porObra.values()) {
+    if (ids.some((id) => destino.has(id) || somem.has(id))) obrasQueMudam++;
+    if (ids.every((id) => somem.has(id))) obrasSemGenero++;
+  }
+
+  const resumo = {
+    aplicado: false,
+    generos: generos.length,
+    trocar: plano.trocar.length,
+    remover: plano.remover.length,
+    obras_que_mudam: obrasQueMudam,
+    obras_sem_genero: obrasSemGenero,
+    exemplos_trocar: plano.trocar.slice(0, 8).map((g) => `${g.nome} → ${g.para}`),
+    exemplos_remover: plano.remover.slice(0, 12).map((g) => g.nome),
+  };
+  if (!aplicar) return resumo;
+
+  // Primeiro as obras ganham o gênero certo; só depois o gênero errado é apagado.
+  const idDoDestino = new Map<string, string>();
+  for (const nome of new Set(destino.values())) {
+    const id = await idDoGenero(db, nome);
+    if (!id) throw new Error(`Não foi possível criar o gênero ${nome}.`);
+    idDoDestino.set(nome, id);
+  }
+  const novos = vinculos
+    .filter((v) => destino.has(v.genero_id))
+    .map((v) => ({ obra_id: v.obra_id, genero_id: idDoDestino.get(destino.get(v.genero_id)!)! }));
+  for (let i = 0; i < novos.length; i += 500) {
+    const { error } = await db.from("obra_generos").upsert(novos.slice(i, i + 500), { onConflict: "obra_id,genero_id", ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+  }
+  const apagar = [...destino.keys(), ...somem];
+  for (let i = 0; i < apagar.length; i += 100) {
+    const { error } = await db.from("generos").delete().in("id", apagar.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+  }
+  return { ...resumo, aplicado: true };
 }
 
 // ── Handler ──
@@ -404,6 +588,13 @@ Deno.serve(async (req) => {
     const tempo = Number.isFinite(pedido) && pedido > 0 ? Math.min(TEMPO_MAXIMO_MS, Math.max(TEMPO_MINIMO_MS, pedido)) : TEMPO_PADRAO_MS;
 
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // Os dois pedidos abaixo vêm de botões do Admin, nunca do agendador.
+    if (body?.acao === "limpar_generos" || typeof body?.obra_id === "string") {
+      if (aut.origem !== "admin") return json({ error: "Acesso negado" }, 403);
+      if (body.acao === "limpar_generos") return json(await limparGeneros(db, body.aplicar === true));
+      return json(await reprocessarUmaObra(db, body.obra_id as string, aut.usuarioId));
+    }
+
     const execucao = await escolherExecucao(db, typeof body?.execucao_id === "string" ? body.execucao_id : null);
     if (!execucao) return json({ execucao_id: null, processados: 0, status: null });
 

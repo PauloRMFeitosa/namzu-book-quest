@@ -4,6 +4,12 @@
 -- ordem). As obras entram numa fila e a Edge Function reprocessar-catalogo
 -- preenche o que falta, registrando o que cada fonte trouxe.
 
+-- ── 0. Idioma original conferido ──
+-- Toda obra nasce como pt-BR, inclusive as traduzidas. A Wikipedia (Wikidata)
+-- confere o idioma original; a data fica aqui para a obra não ser conferida de novo.
+ALTER TABLE public.obras ADD COLUMN IF NOT EXISTS idioma_conferido_em timestamptz;
+UPDATE public.obras SET idioma_original = 'pt-BR' WHERE idioma_original IN ('pt', 'pr-BR');
+
 -- ── 1. Qualidade de cada obra (mesma régua da Saúde do catálogo) ──
 -- Nota de 0 a 100: título 10, sinopse 25, capa 20, idioma 10, ano 10, gênero 25.
 -- security_invoker: a view respeita o RLS das tabelas de quem consulta.
@@ -48,7 +54,9 @@ FROM (
       EXISTS (SELECT 1 FROM public.obra_generos og WHERE og.obra_id = o.id) AS tem_genero,
       EXISTS (SELECT 1 FROM public.edicoes e WHERE e.obra_id = o.id AND e.num_paginas > 0) AS tem_paginas,
       EXISTS (SELECT 1 FROM public.edicoes e WHERE e.obra_id = o.id AND e.isbn_13 ~ '^\d{13}$') AS tem_isbn,
-      EXISTS (SELECT 1 FROM public.obra_autores oa WHERE oa.obra_id = o.id) AS tem_autor
+      EXISTS (SELECT 1 FROM public.obra_autores oa WHERE oa.obra_id = o.id) AS tem_autor,
+      -- Só o que está como português precisa de conferência.
+      (o.idioma_conferido_em IS NOT NULL OR o.idioma_original NOT ILIKE 'pt%') AS idioma_conferido
     FROM public.obras o
   ) b
 ) n;
@@ -66,6 +74,7 @@ SELECT
   count(*) FILTER (WHERE NOT tem_paginas)::integer AS sem_paginas,
   count(*) FILTER (WHERE NOT tem_isbn)::integer AS sem_isbn,
   count(*) FILTER (WHERE NOT tem_autor)::integer AS sem_autor,
+  count(*) FILTER (WHERE NOT idioma_conferido)::integer AS idioma_nao_conferido,
   coalesce(round(avg(nota)), 0)::integer AS nota_media,
   count(*) FILTER (WHERE faixa = 'excelente')::integer AS excelente,
   count(*) FILTER (WHERE faixa = 'bom')::integer AS bom,
@@ -83,7 +92,8 @@ GRANT SELECT ON public.admin_obras_qualidade, public.admin_saude_catalogo TO aut
 -- ── 2. Execuções e fila ──
 CREATE TABLE IF NOT EXISTS public.reprocessamento_execucoes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  origem text NOT NULL DEFAULT 'manual' CHECK (origem IN ('manual', 'automatica')),
+  -- 'obra': reprocessamento de uma obra só, pedido na página dela
+  origem text NOT NULL DEFAULT 'manual' CHECK (origem IN ('manual', 'automatica', 'obra')),
   lacunas text[] NOT NULL,
   faixas text[] NOT NULL DEFAULT '{}',
   fontes text[] NOT NULL,
@@ -108,7 +118,8 @@ CREATE TABLE IF NOT EXISTS public.reprocessamento_itens (
   titulo text NOT NULL,
   status text NOT NULL DEFAULT 'pendente'
     CHECK (status IN ('pendente', 'processando', 'melhorou', 'sem_mudanca', 'erro')),
-  -- campos que faltavam quando a obra entrou na fila: generos, sinopse, capa, ano, paginas
+  -- campos que faltavam quando a obra entrou na fila: generos, sinopse, capa, ano,
+  -- paginas, autores, isbn, idioma
   faltava text[] NOT NULL DEFAULT '{}',
   -- campo preenchido -> fonte que trouxe, ex.: {"sinopse": "open_library"}
   preencheu jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -143,7 +154,10 @@ SELECT
   count(*) FILTER (WHERE i.preencheu ? 'sinopse')::integer AS sinopses_preenchidas,
   count(*) FILTER (WHERE i.preencheu ? 'capa')::integer AS capas_preenchidas,
   count(*) FILTER (WHERE i.preencheu ? 'ano')::integer AS anos_preenchidos,
-  count(*) FILTER (WHERE i.preencheu ? 'paginas')::integer AS paginas_preenchidas
+  count(*) FILTER (WHERE i.preencheu ? 'paginas')::integer AS paginas_preenchidas,
+  count(*) FILTER (WHERE i.preencheu ? 'autores')::integer AS autores_preenchidos,
+  count(*) FILTER (WHERE i.preencheu ? 'isbn')::integer AS isbns_preenchidos,
+  count(*) FILTER (WHERE i.preencheu ? 'idioma')::integer AS idiomas_corrigidos
 FROM public.reprocessamento_execucoes e
 LEFT JOIN public.reprocessamento_itens i ON i.execucao_id = e.id
 GROUP BY e.id;
@@ -175,6 +189,9 @@ AS $$
       OR ('sem_capa' = ANY(p_lacunas) AND NOT q.tem_capa)
       OR ('sem_ano' = ANY(p_lacunas) AND NOT q.tem_ano)
       OR ('sem_paginas' = ANY(p_lacunas) AND NOT q.tem_paginas)
+      OR ('sem_autor' = ANY(p_lacunas) AND NOT q.tem_autor)
+      OR ('sem_isbn' = ANY(p_lacunas) AND NOT q.tem_isbn)
+      OR ('idioma_nao_conferido' = ANY(p_lacunas) AND NOT q.idioma_conferido)
     )
     AND (coalesce(cardinality(p_faixas), 0) = 0 OR q.faixa = ANY(p_faixas))
     AND NOT EXISTS (
@@ -208,7 +225,8 @@ BEGIN
   IF coalesce(cardinality(p_lacunas), 0) = 0 THEN
     RAISE EXCEPTION 'Escolha pelo menos uma coisa para melhorar.';
   END IF;
-  IF NOT p_lacunas <@ ARRAY['sem_genero', 'sem_sinopse', 'sem_capa', 'sem_ano', 'sem_paginas'] THEN
+  IF NOT p_lacunas <@ ARRAY['sem_genero', 'sem_sinopse', 'sem_capa', 'sem_ano', 'sem_paginas',
+                            'sem_autor', 'sem_isbn', 'idioma_nao_conferido'] THEN
     RAISE EXCEPTION 'Lacuna desconhecida.';
   END IF;
   IF NOT coalesce(p_faixas, '{}') <@ ARRAY['excelente', 'bom', 'regular', 'ruim'] THEN
@@ -258,6 +276,8 @@ BEGIN
     'sem_capa', (SELECT count(*) FROM alvo WHERE NOT tem_capa),
     'sem_ano', (SELECT count(*) FROM alvo WHERE NOT tem_ano),
     'sem_paginas', (SELECT count(*) FROM alvo WHERE NOT tem_paginas),
+    'sem_autor', (SELECT count(*) FROM alvo WHERE NOT tem_autor),
+    'idioma_nao_conferido', (SELECT count(*) FROM alvo WHERE NOT idioma_conferido),
     'amostra', coalesce((
       SELECT jsonb_agg(to_jsonb(a))
       FROM (
@@ -270,6 +290,25 @@ BEGIN
   RETURN v;
 END;
 $$;
+
+-- O que falta numa obra, com os nomes dos campos usados na fila.
+CREATE OR REPLACE FUNCTION public.reprocessamento_faltas(q public.admin_obras_qualidade)
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT array_remove(ARRAY[
+    CASE WHEN NOT q.tem_genero THEN 'generos' END,
+    CASE WHEN NOT q.tem_sinopse THEN 'sinopse' END,
+    CASE WHEN NOT q.tem_capa THEN 'capa' END,
+    CASE WHEN NOT q.tem_ano THEN 'ano' END,
+    CASE WHEN NOT q.tem_paginas THEN 'paginas' END,
+    CASE WHEN NOT q.tem_autor THEN 'autores' END,
+    CASE WHEN NOT q.tem_isbn THEN 'isbn' END,
+    CASE WHEN NOT q.idioma_conferido THEN 'idioma' END
+  ], NULL);
+$$;
+REVOKE ALL ON FUNCTION public.reprocessamento_faltas(public.admin_obras_qualidade) FROM PUBLIC, anon, authenticated;
 
 -- Cria a execução e põe as obras na fila, das piores notas para as melhores.
 CREATE OR REPLACE FUNCTION public.reprocessamento_criar(
@@ -298,15 +337,7 @@ BEGIN
 
   INSERT INTO public.reprocessamento_itens (execucao_id, obra_id, titulo, faltava, nota_antes)
   SELECT
-    v_id, a.id, a.titulo_original,
-    array_remove(ARRAY[
-      CASE WHEN NOT a.tem_genero THEN 'generos' END,
-      CASE WHEN NOT a.tem_sinopse THEN 'sinopse' END,
-      CASE WHEN NOT a.tem_capa THEN 'capa' END,
-      CASE WHEN NOT a.tem_ano THEN 'ano' END,
-      CASE WHEN NOT a.tem_paginas THEN 'paginas' END
-    ], NULL),
-    a.nota
+    v_id, a.id, a.titulo_original, public.reprocessamento_faltas(a), a.nota
   FROM public.reprocessamento_obras_alvo(p_lacunas, coalesce(p_faixas, '{}'), p_fontes, p_pular_recentes) a
   ORDER BY a.nota, a.titulo_original
   LIMIT p_limite;
@@ -446,7 +477,8 @@ BEGIN
     RETURN NULL;
   END IF;
   RETURN public.reprocessamento_criar(
-    ARRAY['sem_genero', 'sem_sinopse', 'sem_capa', 'sem_ano', 'sem_paginas'],
+    ARRAY['sem_genero', 'sem_sinopse', 'sem_capa', 'sem_ano', 'sem_paginas',
+          'sem_autor', 'sem_isbn', 'idioma_nao_conferido'],
     '{}',
     ARRAY['google_books', 'open_library', 'wikipedia'],
     true, 100, 'automatica', NULL
@@ -455,7 +487,56 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.reprocessamento_automatico() FROM PUBLIC, anon, authenticated;
 
--- ── 5. Agendamentos ──
+-- ── 5. Uma obra só ──
+-- A Edge Function registra o pedido e processa a obra na hora. A execução já
+-- nasce concluída para não ocupar a vaga do reprocessamento aberto.
+CREATE OR REPLACE FUNCTION public.reprocessamento_da_obra(p_obra uuid, p_usuario uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  q public.admin_obras_qualidade;
+  v_faltas text[];
+  v_id uuid;
+BEGIN
+  SELECT * INTO q FROM public.admin_obras_qualidade WHERE id = p_obra;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Obra não encontrada.';
+  END IF;
+  v_faltas := public.reprocessamento_faltas(q);
+  IF cardinality(v_faltas) = 0 THEN
+    RAISE EXCEPTION 'Essa obra já está completa.';
+  END IF;
+
+  INSERT INTO public.reprocessamento_execucoes (origem, lacunas, fontes, status, total, criado_por, terminado_em)
+  VALUES (
+    'obra',
+    array_remove(ARRAY[
+      CASE WHEN NOT q.tem_genero THEN 'sem_genero' END,
+      CASE WHEN NOT q.tem_sinopse THEN 'sem_sinopse' END,
+      CASE WHEN NOT q.tem_capa THEN 'sem_capa' END,
+      CASE WHEN NOT q.tem_ano THEN 'sem_ano' END,
+      CASE WHEN NOT q.tem_paginas THEN 'sem_paginas' END,
+      CASE WHEN NOT q.tem_autor THEN 'sem_autor' END,
+      CASE WHEN NOT q.tem_isbn THEN 'sem_isbn' END,
+      CASE WHEN NOT q.idioma_conferido THEN 'idioma_nao_conferido' END
+    ], NULL),
+    ARRAY['google_books', 'open_library', 'wikipedia'],
+    'concluida', 1, p_usuario, now()
+  )
+  RETURNING id INTO v_id;
+
+  INSERT INTO public.reprocessamento_itens (execucao_id, obra_id, titulo, status, faltava, nota_antes, pego_em)
+  VALUES (v_id, p_obra, q.titulo_original, 'processando', v_faltas, q.nota, now());
+  RETURN v_id;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.reprocessamento_da_obra(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reprocessamento_da_obra(uuid, uuid) TO service_role;
+
+-- ── 6. Agendamentos ──
 DO $$
 BEGIN
   PERFORM cron.unschedule(jobname) FROM cron.job

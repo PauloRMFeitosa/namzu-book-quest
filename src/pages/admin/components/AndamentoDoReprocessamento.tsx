@@ -11,6 +11,7 @@ import {
   ROTULO_DA_SITUACAO,
   descricaoDasFontes,
   descricaoDasLacunas,
+  resumoDosPreenchidos,
   estaAberta,
   estimativaEmMinutos,
   progresso,
@@ -89,10 +90,7 @@ export const AndamentoDoReprocessamento = ({ execucao, comLink = false }: { exec
       </dl>
 
       {execucao.melhoraram > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Preenchidos até agora: {numero(execucao.generos_preenchidos)} gêneros, {numero(execucao.sinopses_preenchidas)} sinopses,{" "}
-          {numero(execucao.capas_preenchidas)} capas, {numero(execucao.anos_preenchidos)} anos e {numero(execucao.paginas_preenchidas)} números de páginas.
-        </p>
+        <p className="text-xs text-muted-foreground">Preenchidos até agora: {resumoDosPreenchidos(execucao as unknown as Record<string, unknown>)}.</p>
       )}
 
       {execucao.status === "em_andamento" && (

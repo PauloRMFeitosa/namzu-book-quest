@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { AdminSearchBar } from "@/pages/admin/components/AdminSearchBar";
+import { BotaoReprocessarObra } from "@/pages/admin/components/BotaoReprocessarObra";
 import { GradeAdmin, ImagemDaGrade, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
 import { useGradeServidor, type PedidoDaGrade } from "@/pages/admin/hooks/useGradeServidor";
 import { useSaudeDoCatalogo } from "@/hooks/admin/useReprocessamento";
@@ -66,9 +67,9 @@ async function buscarObras({ de, ate, ordem, busca }: PedidoDaGrade) {
 }
 
 const notaBadge = (n: number) => {
-  if (n >= 70) return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Bom ({n})</Badge>;
-  if (n >= 50) return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300">Regular ({n})</Badge>;
-  return <Badge className="bg-destructive/15 text-destructive">Ruim ({n})</Badge>;
+  if (n >= 70) return <Badge className="whitespace-nowrap bg-emerald-500/15 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Bom ({n})</Badge>;
+  if (n >= 50) return <Badge className="whitespace-nowrap bg-amber-500/15 hover:bg-amber-500/15 text-amber-700 dark:text-amber-300">Regular ({n})</Badge>;
+  return <Badge className="whitespace-nowrap bg-destructive/15 hover:bg-destructive/15 text-destructive">Ruim ({n})</Badge>;
 };
 
 const simNao = (b: boolean) =>
@@ -120,7 +121,7 @@ export const SaudeCatalogoTab = () => {
       id: "titulo",
       rotulo: "Título",
       ordenavel: true,
-      className: "max-w-[260px]",
+      className: "max-w-[6.5rem] sm:max-w-[260px]",
       celula: (o) => (
         <>
           <p className="font-medium truncate">{o.titulo_original}</p>
@@ -128,7 +129,18 @@ export const SaudeCatalogoTab = () => {
         </>
       ),
     },
-    { id: "nota", rotulo: "Nota", ordenavel: true, celula: (o) => notaBadge(o.nota) },
+    {
+      id: "nota",
+      rotulo: "Nota",
+      ordenavel: true,
+      // O botão vai junto da nota: no fim da linha ele some no celular.
+      celula: (o) => (
+        <span className="flex items-center gap-1">
+          {notaBadge(o.nota)}
+          <BotaoReprocessarObra obra={o} aoTerminar={grade.recarregar} />
+        </span>
+      ),
+    },
     { id: "genero", rotulo: "Gênero", ordenavel: true, className: "hidden sm:table-cell", celula: (o) => simNao(o.tem_genero) },
     { id: "sinopse", rotulo: "Sinopse", ordenavel: true, className: "hidden sm:table-cell", celula: (o) => simNao(o.tem_sinopse) },
     { id: "capa", rotulo: "Capa", ordenavel: true, className: "hidden md:table-cell", celula: (o) => simNao(o.tem_capa) },
@@ -177,8 +189,6 @@ export const SaudeCatalogoTab = () => {
             .map((lacuna) => (
               <Linha key={lacuna} rotulo={ROTULO_DA_LACUNA[lacuna]} valor={s[lacuna]} acao={() => navigate(`/admin/reprocessamento/novo?lacuna=${lacuna}`)} />
             ))}
-          <Linha rotulo="Sem ISBN" valor={s.sem_isbn} />
-          <Linha rotulo="Sem autor" valor={s.sem_autor} />
         </CardContent>
       </Card>
 

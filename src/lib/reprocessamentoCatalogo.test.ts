@@ -9,7 +9,11 @@ import {
   faixaDaNota,
   fonteAjuda,
   generosConhecidos,
+  isbn13Valido,
   mesmoAutor,
+  nomesDeAutor,
+  NOMES_DOS_GENEROS,
+  planoDeLimpezaDeGeneros,
   notaDaObra,
   ordenarFontes,
   pareceEmPortugues,
@@ -69,6 +73,69 @@ describe("cascata das fontes", () => {
     expect(aproveitar(["ano"], { ano: 2999 }, 2026)).toEqual({});
     expect(aproveitar(["capa"], { capa: "https://capa.jpg" })).toEqual({ capa: "https://capa.jpg" });
     expect(aproveitar(["capa"], null)).toEqual({});
+  });
+});
+
+describe("autor, ISBN e idioma", () => {
+  it("só busca o autor pelo ISBN, e o ISBN só de obra com autor", () => {
+    expect(camposQueAFonteTraz("google_books", { isbn: "9788535914849", autores: [] })).toContain("autores");
+    expect(camposQueAFonteTraz("google_books", { isbn: null, autores: [] })).not.toContain("autores");
+    expect(camposQueAFonteTraz("google_books", { isbn: null, autores: ["Machado de Assis"] })).toContain("isbn");
+    expect(camposQueAFonteTraz("google_books", { isbn: null, autores: [] })).not.toContain("isbn");
+    expect(camposQueAFonteTraz("google_books", { isbn: "9788535914849", autores: ["Machado de Assis"] })).not.toContain("isbn");
+    expect(fonteAjuda("open_library", ["isbn"], { isbn: null, autores: ["Machado de Assis"] })).toBe(false);
+    expect(fonteAjuda("wikipedia", ["idioma"], { isbn: null })).toBe(true);
+    expect(fonteAjuda("google_books", ["idioma"], { isbn: "9788535914849" })).toBe(false);
+  });
+
+  it("confere o dígito do ISBN-13 e limpa os nomes de autor", () => {
+    expect(isbn13Valido("9788535914849")).toBe(true);
+    expect(isbn13Valido("9788535914840")).toBe(false);
+    expect(isbn13Valido("1234567890123")).toBe(false);
+    expect(isbn13Valido(null)).toBe(false);
+    expect(nomesDeAutor(["  Machado   de Assis ", "machado de assis", "", "?", 7, "A", "B", "Dispenza", "Clarice Lispector", "José de Alencar", "Lima Barreto"])).toEqual([
+      "Machado de Assis",
+      "Clarice Lispector",
+      "José de Alencar",
+    ]);
+    expect(nomesDeAutor(["J. K. Rowling"])).toEqual(["J. K. Rowling"]);
+  });
+
+  it("aproveita autor, ISBN e idioma só quando faltam e valem", () => {
+    const achado = { autores: ["Machado de Assis"], isbn: "9788535914849", idioma: "en" };
+    expect(aproveitar(["autores", "isbn", "idioma"], achado)).toEqual(achado);
+    expect(aproveitar(["generos"], achado)).toEqual({});
+    expect(aproveitar(["autores", "isbn", "idioma"], { autores: ["?"], isbn: "9788535914840", idioma: "English" })).toEqual({});
+  });
+});
+
+describe("limpeza de gêneros", () => {
+  it("troca o que tem equivalente, apaga o resto e preserva o que é da lista ou interesse de leitor", () => {
+    const plano = planoDeLimpezaDeGeneros(
+      [
+        { id: "1", nome: "Ficção" },
+        { id: "2", nome: "Body" },
+        { id: "3", nome: "Mind & Spirit" },
+        { id: "4", nome: "Family & Relationships" },
+        { id: "5", nome: "Reading Level-grade 12" },
+        { id: "6", nome: "Collectionid:bannedbooks" },
+        { id: "7", nome: "Horror Tales" },
+        { id: "8", nome: "Pantanal" },
+        { id: "9", nome: "Negócios" },
+      ],
+      ["8"],
+    );
+    expect(plano.trocar).toEqual([
+      { id: "3", nome: "Mind & Spirit", para: "Espiritualidade" },
+      { id: "4", nome: "Family & Relationships", para: "Família e Relacionamentos" },
+      { id: "7", nome: "Horror Tales", para: "Terror" },
+    ]);
+    expect(plano.remover.map((g) => g.nome)).toEqual(["Body", "Reading Level-grade 12", "Collectionid:bannedbooks"]);
+  });
+
+  it("todo gênero da lista sobrevive à limpeza", () => {
+    const plano = planoDeLimpezaDeGeneros(NOMES_DOS_GENEROS.map((nome, i) => ({ id: String(i), nome })));
+    expect(plano).toEqual({ trocar: [], remover: [] });
   });
 });
 
@@ -165,6 +232,8 @@ describe("Google Books", () => {
       sinopse: SINOPSE_PT,
       capa: "https://books.google.com/capa?id=g1",
       paginas: 256,
+      autores: ["Machado de Assis"],
+      isbn: null,
       editora: "Penguin-Companhia",
       id_externo: "g1",
     });
@@ -182,7 +251,15 @@ describe("Google Books", () => {
     const achado = achadoDoGoogle({ items: [volume({ title: "Quincas Borba" }), volume({})] }, semIsbn);
     expect(achado?.generos).toEqual(["Ficção"]);
     expect(achado?.paginas).toBeNull();
-    expect(achado?.editora).toBeNull();
+    expect(achado?.autores).toEqual([]);
+  });
+
+  it("pelo título, traz o ISBN-13 da edição em português e a editora dela", () => {
+    const achado = achadoDoGoogle({ items: [volume({})] }, semIsbn);
+    expect(achado?.isbn).toBe("9788535914849");
+    expect(achado?.editora).toBe("Penguin-Companhia");
+    const semValido = volume({ industryIdentifiers: [{ type: "ISBN_10", identifier: "8535914846" }, { type: "ISBN_13", identifier: "9788535914840" }] });
+    expect(achadoDoGoogle({ items: [semValido] }, semIsbn)?.isbn).toBeNull();
   });
 
   it("descarta sinopse em inglês", () => {
@@ -202,7 +279,7 @@ describe("Open Library", () => {
 
   it("traz o ano da primeira publicação, os gêneros conhecidos e a capa da obra", () => {
     expect(achadoDoOpenLibrary({ docs: [doc] }, comIsbn)).toEqual({
-      achado: { generos: ["Literatura Brasileira"], ano: 1899, id_externo: "/works/OL1W" },
+      achado: { generos: ["Literatura Brasileira"], ano: 1899, autores: ["Machado de Assis"], id_externo: "/works/OL1W" },
       obra: "/works/OL1W",
       capaId: 123,
     });
@@ -245,9 +322,23 @@ describe("Wikipedia", () => {
       autores: ["Q311145"],
       generos: ["Q8261"],
       ano: 1899,
+      idioma: null,
       paginaPt: "Dom Casmurro",
     });
     expect(candidatoDaEntidade({ id: "Q2", missing: "" })).toBeNull();
+  });
+
+  it("lê o idioma original e desconfia de item de edição ou com idiomas misturados", () => {
+    const com = (claims: Record<string, unknown>) => candidatoDaEntidade({ ...entidade, claims: { ...entidade.claims, ...claims } })?.idioma;
+    expect(com({ P407: [item("Q5146")] })).toBe("pt");
+    expect(com({ P407: [item("Q750553")] })).toBe("pt");
+    expect(com({ P407: [item("Q1860")] })).toBe("en");
+    // P364 (idioma original) vale mais que P407 (idioma da obra).
+    expect(com({ P364: [item("Q150")], P407: [item("Q5146")] })).toBe("fr");
+    expect(com({ P407: [item("Q1860"), item("Q5146")] })).toBeNull();
+    expect(com({ P407: [item("Q999999999")] })).toBeNull();
+    // P629: o item é uma tradução, e o idioma é o dela.
+    expect(com({ P407: [item("Q5146")], P629: [item("Q42")] })).toBeNull();
   });
 
   it("aceita o candidato quando título e autor conferem", () => {

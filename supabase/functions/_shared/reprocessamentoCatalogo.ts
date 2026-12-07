@@ -8,13 +8,30 @@
 
 import { capaDoGoogle, limparSinopse } from "./importacaoAcervo.ts";
 
-export type Lacuna = "sem_genero" | "sem_sinopse" | "sem_capa" | "sem_ano" | "sem_paginas";
-export type Campo = "generos" | "sinopse" | "capa" | "ano" | "paginas";
+export type Lacuna =
+  | "sem_genero"
+  | "sem_sinopse"
+  | "sem_capa"
+  | "sem_ano"
+  | "sem_paginas"
+  | "sem_autor"
+  | "sem_isbn"
+  | "idioma_nao_conferido";
+export type Campo = "generos" | "sinopse" | "capa" | "ano" | "paginas" | "autores" | "isbn" | "idioma";
 export type Fonte = "google_books" | "open_library" | "wikipedia";
 export type Faixa = "excelente" | "bom" | "regular" | "ruim";
 
-export const LACUNAS: Lacuna[] = ["sem_genero", "sem_sinopse", "sem_capa", "sem_ano", "sem_paginas"];
-export const CAMPOS: Campo[] = ["generos", "sinopse", "capa", "ano", "paginas"];
+export const LACUNAS: Lacuna[] = [
+  "sem_genero",
+  "sem_sinopse",
+  "sem_capa",
+  "sem_ano",
+  "sem_paginas",
+  "sem_autor",
+  "sem_isbn",
+  "idioma_nao_conferido",
+];
+export const CAMPOS: Campo[] = ["generos", "sinopse", "capa", "ano", "paginas", "autores", "isbn", "idioma"];
 /** A ordem em que as fontes são consultadas. */
 export const FONTES: Fonte[] = ["google_books", "open_library", "wikipedia"];
 export const FAIXAS: Faixa[] = ["ruim", "regular", "bom", "excelente"];
@@ -25,16 +42,21 @@ export const CAMPO_DA_LACUNA: Record<Lacuna, Campo> = {
   sem_capa: "capa",
   sem_ano: "ano",
   sem_paginas: "paginas",
+  sem_autor: "autores",
+  sem_isbn: "isbn",
+  idioma_nao_conferido: "idioma",
 };
 
 /**
  * O que cada fonte pode trazer. O Google Books não dá o ano da obra (o ano
- * dele é o da edição) e a Wikipedia não dá capa nem páginas.
+ * dele é o da edição) e a Wikipedia não dá capa nem páginas. O ISBN só vem do
+ * Google Books, que devolve uma edição em português; o idioma original só vem
+ * da Wikipedia (Wikidata).
  */
 export const CAMPOS_DA_FONTE: Record<Fonte, Campo[]> = {
-  google_books: ["generos", "sinopse", "capa", "paginas"],
-  open_library: ["generos", "sinopse", "capa", "ano", "paginas"],
-  wikipedia: ["generos", "sinopse", "ano"],
+  google_books: ["generos", "sinopse", "capa", "paginas", "autores", "isbn"],
+  open_library: ["generos", "sinopse", "capa", "ano", "paginas", "autores"],
+  wikipedia: ["generos", "sinopse", "ano", "idioma"],
 };
 
 /** Peso de cada campo na nota de qualidade (o mesmo da view admin_obras_qualidade). */
@@ -71,6 +93,11 @@ export interface Achado {
   capa?: string | null;
   ano?: number | null;
   paginas?: number | null;
+  autores?: string[];
+  /** ISBN-13 de uma edição em português. */
+  isbn?: string | null;
+  /** Idioma original: "pt" quando é português, ou o código do idioma ("en", "fr"). */
+  idioma?: string | null;
   editora?: string | null;
   id_externo?: string | null;
 }
@@ -107,17 +134,25 @@ export function validarPedido(p: Pick<PedidoDeReprocessamento, "lacunas" | "font
   return null;
 }
 
+type ObraParaAFonte = Pick<ObraAlvo, "isbn"> & { autores?: string[] };
+
 /**
- * Campos que a fonte pode trazer para esta obra. O número de páginas só vale
- * quando a consulta é pelo ISBN: é da edição, e a busca por título pode cair
- * em outra edição, com outra paginação.
+ * Campos que a fonte pode trazer para esta obra.
+ * - Páginas e autor só valem quando a consulta é pelo ISBN: a busca por título
+ *   pode cair em outra edição ou em outro livro com o mesmo nome.
+ * - O ISBN só é buscado para obra que não tem ISBN e tem autor: sem autor, o
+ *   título sozinho não garante que é o mesmo livro.
  */
-export function camposQueAFonteTraz(fonte: Fonte, obra: Pick<ObraAlvo, "isbn">): Campo[] {
-  return CAMPOS_DA_FONTE[fonte].filter((c) => c !== "paginas" || !!obra.isbn);
+export function camposQueAFonteTraz(fonte: Fonte, obra: ObraParaAFonte): Campo[] {
+  return CAMPOS_DA_FONTE[fonte].filter((c) => {
+    if (c === "paginas" || c === "autores") return !!obra.isbn;
+    if (c === "isbn") return !obra.isbn && (obra.autores?.length ?? 0) > 0;
+    return true;
+  });
 }
 
 /** Vale consultar a fonte? Só se ela pode trazer algo que foi pedido e ainda falta. */
-export function fonteAjuda(fonte: Fonte, procurando: Campo[], obra: Pick<ObraAlvo, "isbn">): boolean {
+export function fonteAjuda(fonte: Fonte, procurando: Campo[], obra: ObraParaAFonte): boolean {
   const traz = camposQueAFonteTraz(fonte, obra);
   return procurando.some((c) => traz.includes(c));
 }
@@ -132,7 +167,35 @@ export function aproveitar(emFalta: Campo[], achado: Achado | null, anoAtual = n
   if (falta("capa") && achado.capa && /^https:\/\//.test(achado.capa)) util.capa = achado.capa;
   if (falta("ano") && Number.isInteger(achado.ano) && achado.ano! > 0 && achado.ano! <= anoAtual) util.ano = achado.ano;
   if (falta("paginas") && Number.isInteger(achado.paginas) && achado.paginas! >= 10) util.paginas = achado.paginas;
+  if (falta("autores")) {
+    const nomes = nomesDeAutor(achado.autores);
+    if (nomes.length) util.autores = nomes;
+  }
+  if (falta("isbn") && isbn13Valido(achado.isbn)) util.isbn = achado.isbn;
+  if (falta("idioma") && achado.idioma && /^[a-z]{2,3}$/.test(achado.idioma)) util.idioma = achado.idioma;
   return util;
+}
+
+/**
+ * Nomes de autor que prestam: nome e sobrenome, sem repetir, no máximo três.
+ * As fontes às vezes trazem só o sobrenome ("Dispenza"), que não serve de cadastro.
+ */
+export function nomesDeAutor(brutos: unknown): string[] {
+  const lista = Array.isArray(brutos) ? brutos : [];
+  const nomes: string[] = [];
+  for (const bruto of lista) {
+    const nome = typeof bruto === "string" ? bruto.replace(/\s+/g, " ").trim() : "";
+    if (nome.length > 120 || !/\S\s\S/.test(nome) || !/\p{L}{2}/u.test(nome)) continue;
+    if (!nomes.some((n) => n.toLowerCase() === nome.toLowerCase())) nomes.push(nome);
+  }
+  return nomes.slice(0, 3);
+}
+
+/** ISBN-13 de livro (prefixo 978 ou 979) com o dígito verificador certo. */
+export function isbn13Valido(isbn: unknown): isbn is string {
+  if (typeof isbn !== "string" || !/^97[89]\d{10}$/.test(isbn)) return false;
+  const soma = [...isbn].reduce((s, d, i) => s + Number(d) * (i % 2 ? 3 : 1), 0);
+  return soma % 10 === 0;
 }
 
 export const camposDoAchado = (a: Achado): Campo[] => CAMPOS.filter((c) => a[c] !== undefined && a[c] !== null);
@@ -261,7 +324,7 @@ const GENEROS: [string, string[]][] = [
   ["Antropologia", ["anthropology", "antropologia"]],
   ["Educação", ["education", "educacao", "pedagogia"]],
   ["Religião", ["religion", "religiao", "bibles", "christianity", "christian life", "theology", "cristianismo", "teologia"]],
-  ["Espiritualidade", ["body mind and spirit", "spirituality", "spiritual life", "espiritualidade"]],
+  ["Espiritualidade", ["body mind and spirit", "mind and spirit", "spirituality", "spiritual life", "espiritualidade"]],
   ["Espiritismo", ["spiritualism", "spiritism", "espiritismo"]],
   ["Esoterismo", ["occultism", "esotericism", "esoterismo", "ocultismo"]],
   ["Maçonaria", ["freemasonry", "freemasons", "maconaria"]],
@@ -320,6 +383,33 @@ export function generosConhecidos(brutos: unknown, maximo = 3): string[] {
   return [...especificos, ...genericos].slice(0, maximo);
 }
 
+/** Nomes dos gêneros do catálogo, como aparecem para o leitor. */
+export const NOMES_DOS_GENEROS: string[] = GENEROS.map(([nome]) => nome);
+
+export interface PlanoDeLimpezaDeGeneros {
+  /** Gênero fora da lista que tem equivalente: as obras passam para o gênero certo. */
+  trocar: { id: string; nome: string; para: string }[];
+  /** Gênero fora da lista e sem equivalente: é apagado. */
+  remover: { id: string; nome: string }[];
+}
+
+/**
+ * Separa os gêneros que entraram sem filtro ("Body", "Reading Level-grade 12").
+ * Fica como está o gênero da lista e o que algum leitor marcou como interesse.
+ */
+export function planoDeLimpezaDeGeneros(generos: { id: string; nome: string }[], protegidos: string[] = []): PlanoDeLimpezaDeGeneros {
+  const daLista = new Set(NOMES_DOS_GENEROS);
+  const intocaveis = new Set(protegidos);
+  const plano: PlanoDeLimpezaDeGeneros = { trocar: [], remover: [] };
+  for (const g of generos) {
+    if (daLista.has(g.nome) || intocaveis.has(g.id)) continue;
+    const para = generosConhecidos([g.nome], 1)[0];
+    if (para) plano.trocar.push({ id: g.id, nome: g.nome, para });
+    else plano.remover.push({ id: g.id, nome: g.nome });
+  }
+  return plano;
+}
+
 export function slugDoGenero(nome: string): string {
   return semAcento(nome).replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
@@ -348,7 +438,8 @@ export function urlDoGoogle(obra: ObraAlvo, chave?: string | null): string {
 /**
  * Lê a resposta do Google Books. Pelo ISBN, vale o volume com aquele ISBN.
  * Pelo título, só vale volume em português com o mesmo título e, se a obra
- * tem autor, o mesmo autor.
+ * tem autor, o mesmo autor. O autor só é aproveitado na consulta pelo ISBN; o
+ * ISBN, só na consulta pelo título.
  */
 export function achadoDoGoogle(resposta: unknown, obra: ObraAlvo): Achado | null {
   const itens = ((resposta ?? {}) as Record<string, unknown>).items;
@@ -366,12 +457,18 @@ export function achadoDoGoogle(resposta: unknown, obra: ObraAlvo): Achado | null
       if (obra.autores.length && !mesmoAutor(obra.autores, autores)) continue;
     }
     const paginas = Number(info.pageCount);
+    const isbn13 = (Array.isArray(info.industryIdentifiers) ? (info.industryIdentifiers as Record<string, unknown>[]) : [])
+      .filter((x) => x?.type === "ISBN_13")
+      .map((x) => String(x?.identifier ?? "").replace(/[^0-9]/g, ""))
+      .find(isbn13Valido);
     return {
       generos: generosConhecidos(info.categories),
       sinopse: sinopseAproveitavel(info.description),
       capa: capaDoGoogle(info.imageLinks),
       paginas: obra.isbn && Number.isInteger(paginas) && paginas > 0 ? paginas : null,
-      editora: obra.isbn ? String(info.publisher ?? "").trim() || null : null,
+      autores: obra.isbn ? nomesDeAutor(info.authors) : [],
+      isbn: obra.isbn ? null : isbn13 ?? null,
+      editora: String(info.publisher ?? "").trim() || null,
       id_externo: typeof item.id === "string" ? item.id : null,
     };
   }
@@ -417,6 +514,7 @@ export function achadoDoOpenLibrary(busca: unknown, obra: ObraAlvo): AchadoDoOpe
       achado: {
         generos: generosConhecidos(d?.subject),
         ano: Number.isInteger(ano) && ano > 0 ? ano : null,
+        autores: obra.isbn ? nomesDeAutor(d?.author_name) : [],
         id_externo: typeof d?.key === "string" ? d.key : null,
       },
       obra: typeof d?.key === "string" && d.key.startsWith("/works/") ? d.key : null,
@@ -493,6 +591,8 @@ export interface CandidatoDoWikidata {
   autores: string[];
   generos: string[];
   ano: number | null;
+  /** Idioma original: "pt" para português, o código do idioma, ou null se não se sabe. */
+  idioma: string | null;
   /** Título do artigo na Wikipédia em português. */
   paginaPt: string | null;
 }
@@ -509,6 +609,32 @@ const qidsDaPropriedade = (entidade: Record<string, unknown>, propriedade: strin
   valoresDaPropriedade(entidade, propriedade)
     .map((v) => (v as Record<string, unknown>)?.id)
     .filter((id): id is string => typeof id === "string");
+
+/** Idiomas do Wikidata que o catálogo reconhece. Português (de qualquer país) vira "pt". */
+const IDIOMA_DO_WIKIDATA: Record<string, string> = {
+  Q5146: "pt", Q750553: "pt",
+  Q1860: "en", Q150: "fr", Q1321: "es", Q188: "de", Q652: "it", Q7737: "ru", Q5287: "ja",
+  Q9027: "sv", Q9035: "da", Q9043: "no", Q25167: "no", Q7411: "nl", Q809: "pl", Q9129: "el",
+  Q35497: "grc", Q397: "la", Q13955: "ar", Q9288: "he", Q7850: "zh", Q9176: "ko", Q256: "tr",
+  Q9067: "hu", Q9056: "cs", Q1412: "fi", Q7026: "ca", Q7913: "ro", Q9168: "fa", Q1568: "hi", Q294: "is",
+};
+
+/**
+ * Idioma original pelo Wikidata: P364 (idioma original) e, sem ele, P407
+ * (idioma da obra). Só vale quando todos os valores conhecidos concordam: item
+ * que lista vários idiomas costuma ser de edição ou tradução.
+ */
+function idiomaDaEntidade(entidade: Record<string, unknown>): string | null {
+  // P629: o item é uma edição ou tradução, e o idioma dele não é o da obra.
+  if (valoresDaPropriedade(entidade, "P629").length) return null;
+  for (const propriedade of ["P364", "P407"]) {
+    const qids = qidsDaPropriedade(entidade, propriedade);
+    if (!qids.length) continue;
+    const codigos = [...new Set(qids.map((q) => IDIOMA_DO_WIKIDATA[q] ?? "?"))];
+    return codigos.length === 1 && codigos[0] !== "?" ? codigos[0] : null;
+  }
+  return null;
+}
 
 export function candidatoDaEntidade(entidade: unknown): CandidatoDoWikidata | null {
   const e = (entidade ?? {}) as Record<string, unknown>;
@@ -527,6 +653,7 @@ export function candidatoDaEntidade(entidade: unknown): CandidatoDoWikidata | nu
     autores: qidsDaPropriedade(e, "P50"),
     generos: qidsDaPropriedade(e, "P136"),
     ano: anos.length ? Math.min(...anos) : null,
+    idioma: idiomaDaEntidade(e),
     paginaPt: pagina || null,
   };
 }

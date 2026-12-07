@@ -18,6 +18,7 @@ import { useRascunho } from "@/hooks/useRascunho";
 import {
   FAIXAS,
   FONTES,
+  DETALHE_DA_LACUNA,
   LACUNAS,
   PEDIDO_VAZIO,
   ROTULO_DA_FAIXA,
@@ -148,7 +149,7 @@ const NovoReprocessamento = () => {
               marcada={dados.lacunas.includes(lacuna)}
               onMudar={() => mudar({ lacunas: alternar(dados.lacunas, lacuna, LACUNAS) })}
               titulo={ROTULO_DA_LACUNA[lacuna]}
-              detalhe={lacuna === "sem_paginas" ? "Só para obras com ISBN: o número de páginas é da edição." : undefined}
+              detalhe={DETALHE_DA_LACUNA[lacuna]}
               lateral={saude ? numero(saude[lacuna]) : undefined}
             />
           ))}
@@ -208,7 +209,7 @@ const NovoReprocessamento = () => {
                   [
                     ["Obras na fila", p.total],
                     ["Sem ISBN (busca por título)", p.sem_isbn],
-                    ...LACUNAS.filter((l) => p[l] > 0).map((l) => [ROTULO_DA_LACUNA[l], p[l]] as [string, number]),
+                    ...LACUNAS.filter((l) => l !== "sem_isbn" && p[l] > 0).map((l) => [ROTULO_DA_LACUNA[l], p[l]] as [string, number]),
                   ] as [string, number][]
                 ).map(([rotulo, valor]) => (
                   <div key={rotulo} className="rounded-xl bg-muted/50 p-3">

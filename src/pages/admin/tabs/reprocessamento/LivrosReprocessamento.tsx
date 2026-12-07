@@ -1,9 +1,11 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
 import { Link, useNavigate } from "react-router-dom";
 import { RefreshCcw, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { AdminConfirmDialog } from "@/pages/admin/components/AdminConfirmDialog";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AndamentoDoReprocessamento, SituacaoDoReprocessamento } from "@/pages/admin/components/AndamentoDoReprocessamento";
 import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
@@ -12,10 +14,12 @@ import { useResumoDaImportacao } from "@/hooks/admin/useCargasAcervo";
 import {
   useConduzirReprocessamento,
   useExecucoesDeReprocessamento,
+  useLimparGeneros,
+  useLimpezaDeGeneros,
   useSaudeDoCatalogo,
   type ExecucaoDeReprocessamento,
 } from "@/hooks/admin/useReprocessamento";
-import { LACUNAS, ROTULO_DA_LACUNA, descricaoDasFontes, descricaoDasLacunas, estaAberta, progresso } from "@/lib/reprocessamento";
+import { LACUNAS, ROTULO_DA_LACUNA, ROTULO_DA_ORIGEM, descricaoDasFontes, descricaoDasLacunas, estaAberta, progresso } from "@/lib/reprocessamento";
 
 const NOVO = "/admin/reprocessamento/novo";
 const numero = (n: number) => n.toLocaleString("pt-BR");
@@ -29,6 +33,19 @@ export const LivrosReprocessamento = () => {
   const { data: execucoes = [], isLoading, isFetching, refetch } = useExecucoesDeReprocessamento();
   const aberta = execucoes.find(estaAberta) ?? null;
   useConduzirReprocessamento(aberta);
+  const limpeza = useLimpezaDeGeneros();
+  const limpar = useLimparGeneros();
+  const [confirmarLimpeza, setConfirmarLimpeza] = useState(false);
+  const g = limpeza.data;
+  const foraDaLista = g ? g.trocar + g.remover : 0;
+
+  const limparGeneros = () => {
+    setConfirmarLimpeza(false);
+    limpar.mutate(undefined, {
+      onSuccess: (r) => toast.success(`Gêneros limpos: ${numero(r.trocar)} trocados pelo gênero certo e ${numero(r.remover)} apagados.`),
+      onError: (e) => toast.error(`Não foi possível limpar os gêneros: ${(e as Error).message}`),
+    });
+  };
 
   const s = saude.data;
   const cotaLivre = resumo ? Math.max(0, resumo.limiteDiario - resumo.reserva - resumo.consultasHoje) : null;
@@ -62,7 +79,7 @@ export const LivrosReprocessamento = () => {
         <Link to={`/admin/reprocessamento/${e.id}`} className="block hover:underline">
           <span className="font-medium">{descricaoDasLacunas(e.lacunas)}</span>
           <span className="block text-xs text-muted-foreground">
-            {descricaoDasFontes(e.fontes)} · {e.origem === "automatica" ? "Automático" : "Manual"}
+            {descricaoDasFontes(e.fontes)} · {ROTULO_DA_ORIGEM[e.origem] ?? e.origem}
           </span>
           <span className="mt-1 block sm:hidden">
             <SituacaoDoReprocessamento execucao={e} />
@@ -155,6 +172,52 @@ export const LivrosReprocessamento = () => {
           </p>
         </CardContent>
       </Card>
+
+      {foraDaLista > 0 && g && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">
+              Gêneros fora da lista <span className="text-muted-foreground font-normal text-sm">({numero(foraDaLista)} de {numero(g.generos)})</span>
+            </CardTitle>
+            <CardDescription>
+              Entraram sem filtro, em inglês ou como marcação interna das fontes. A limpeza troca os que têm equivalente pelo gênero certo e apaga os outros.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {g.trocar > 0 && (
+              <p>
+                <span className="font-medium">{numero(g.trocar)} trocados:</span>{" "}
+                <span className="text-muted-foreground break-words">{g.exemplos_trocar.join("; ")}{g.trocar > g.exemplos_trocar.length ? "…" : ""}</span>
+              </p>
+            )}
+            {g.remover > 0 && (
+              <p>
+                <span className="font-medium">{numero(g.remover)} apagados:</span>{" "}
+                <span className="text-muted-foreground break-words">{g.exemplos_remover.join("; ")}{g.remover > g.exemplos_remover.length ? "…" : ""}</span>
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {numero(g.obras_que_mudam)} obras mudam. {numero(g.obras_sem_genero)} ficam sem gênero e entram em "Sem gênero" para o próximo reprocessamento.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setConfirmarLimpeza(true)} disabled={limpar.isPending}>
+              {limpar.isPending ? "Limpando…" : "Limpar gêneros"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <AdminConfirmDialog
+        open={confirmarLimpeza}
+        onOpenChange={setConfirmarLimpeza}
+        title="Limpar os gêneros fora da lista?"
+        description={
+          g
+            ? `${numero(g.trocar)} gêneros são trocados pelo gênero certo e ${numero(g.remover)} são apagados. ${numero(g.obras_sem_genero)} obras ficam sem gênero até o próximo reprocessamento. Não dá para desfazer.`
+            : undefined
+        }
+        confirmLabel="Limpar gêneros"
+        onConfirm={limparGeneros}
+      />
 
       <Card>
         <CardHeader className="pb-3 flex flex-row items-start justify-between gap-2">

@@ -12,6 +12,7 @@ import {
   oQueAFonteTraz,
   progresso,
   resumoDoQuePreencheu,
+  resumoDosPreenchidos,
   situacaoDaExecucao,
   type AndamentoDaExecucao,
 } from "./reprocessamento";
@@ -45,8 +46,8 @@ describe("pedido de reprocessamento", () => {
   });
 
   it("descreve o que cada fonte traz", () => {
-    expect(oQueAFonteTraz("wikipedia")).toBe("gênero, sinopse e ano");
-    expect(oQueAFonteTraz("google_books")).toBe("gênero, sinopse, capa e páginas");
+    expect(oQueAFonteTraz("wikipedia")).toBe("gênero, sinopse, ano e idioma original");
+    expect(oQueAFonteTraz("google_books")).toBe("gênero, sinopse, capa, páginas, autor e ISBN");
   });
 });
 
@@ -80,6 +81,8 @@ describe("textos", () => {
     expect(descricaoDasLacunas(["sem_capa", "sem_genero"])).toBe("Sem gênero e sem capa");
     expect(descricaoDasLacunas(["sem_sinopse"])).toBe("Sem sinopse");
     expect(descricaoDasLacunas([])).toBe("Reprocessamento");
+    expect(descricaoDasLacunas(["sem_isbn", "idioma_nao_conferido"])).toBe("Sem ISBN e idioma original não conferido");
+    expect(descricaoDasLacunas([...LACUNAS])).toBe("Tudo o que falta");
     expect(descricaoDasFontes(["wikipedia", "google_books"])).toBe("Google Books → Wikipedia");
   });
 
@@ -87,5 +90,13 @@ describe("textos", () => {
     expect(resumoDoQuePreencheu({ sinopse: "wikipedia", generos: "google_books" })).toBe("Gênero (Google Books), Sinopse (Wikipedia)");
     expect(resumoDoQuePreencheu({})).toBe("");
     expect(resumoDoQuePreencheu(null)).toBe("");
+    expect(resumoDoQuePreencheu({ isbn: "google_books", idioma: "wikipedia" })).toBe("ISBN (Google Books), Idioma original (Wikipedia)");
+  });
+
+  it("lista só o que foi preenchido, no singular e no plural", () => {
+    expect(resumoDosPreenchidos({ generos_preenchidos: 12, capas_preenchidas: 0, isbns_preenchidos: 1, idiomas_corrigidos: 3 })).toBe(
+      "12 gêneros, 1 ISBN e 3 idiomas corrigidos",
+    );
+    expect(resumoDosPreenchidos({})).toBe("");
   });
 });

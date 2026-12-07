@@ -10,7 +10,7 @@ import { AndamentoDoReprocessamento } from "@/pages/admin/components/AndamentoDo
 import { GradeAdmin, type ColunaGrade } from "@/pages/admin/components/GradeAdmin";
 import { useGradeServidor, type PedidoDaGrade } from "@/pages/admin/hooks/useGradeServidor";
 import { useConduzirReprocessamento, useExecucaoDeReprocessamento } from "@/hooks/admin/useReprocessamento";
-import { CAMPOS, ROTULO_DO_CAMPO, ROTULO_DA_FONTE, resumoDoQuePreencheu, type Campo, type Fonte } from "@/lib/reprocessamento";
+import { CAMPOS, ROTULO_DA_FONTE, nomeDoCampo, resumoDoQuePreencheu, type Fonte } from "@/lib/reprocessamento";
 
 const VOLTAR = "/admin?secao=reprocessamento";
 
@@ -52,7 +52,7 @@ const Resultado = ({ status }: { status: Item["status"] }) => {
 };
 
 const nomesDosCampos = (campos: string[]) =>
-  CAMPOS.filter((c) => campos.includes(c)).map((c) => ROTULO_DO_CAMPO[c as Campo].toLowerCase()).join(", ");
+  CAMPOS.filter((c) => campos.includes(c)).map(nomeDoCampo).join(", ");
 
 // Admin > Reprocessamento > acompanhamento de uma execução, obra por obra.
 const DetalheReprocessamento = () => {

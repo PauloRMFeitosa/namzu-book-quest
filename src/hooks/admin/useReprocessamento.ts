@@ -14,6 +14,7 @@ export interface SaudeDoCatalogo {
   sem_paginas: number;
   sem_isbn: number;
   sem_autor: number;
+  idioma_nao_conferido: number;
   nota_media: number;
   excelente: number;
   bom: number;
@@ -27,7 +28,7 @@ export interface SaudeDoCatalogo {
 
 export interface ExecucaoDeReprocessamento extends AndamentoDaExecucao {
   id: string;
-  origem: "manual" | "automatica";
+  origem: "manual" | "automatica" | "obra";
   lacunas: string[];
   faixas: string[];
   fontes: string[];
@@ -39,6 +40,9 @@ export interface ExecucaoDeReprocessamento extends AndamentoDaExecucao {
   capas_preenchidas: number;
   anos_preenchidos: number;
   paginas_preenchidas: number;
+  autores_preenchidos: number;
+  isbns_preenchidos: number;
+  idiomas_corrigidos: number;
 }
 
 export interface PreviaDoReprocessamento {
@@ -49,6 +53,8 @@ export interface PreviaDoReprocessamento {
   sem_capa: number;
   sem_ano: number;
   sem_paginas: number;
+  sem_autor: number;
+  idioma_nao_conferido: number;
   amostra: {
     id: string;
     titulo_original: string;
@@ -139,6 +145,68 @@ export const useCriarReprocessamento = () => {
       return data as string;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.admin.reprocessamentos }),
+  });
+};
+
+export interface ResultadoDaObra {
+  execucao_id: string;
+  obra_id: string;
+  status: "melhorou" | "sem_mudanca" | "erro";
+  preencheu: Record<string, string>;
+  consultou: string[];
+  observacao: string | null;
+}
+
+/** A Edge Function devolve o motivo no corpo; o cliente só diz "non-2xx". */
+async function chamarFuncao<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("reprocessar-catalogo", { body });
+  if (error) {
+    const corpo = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(corpo?.error ?? error.message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data as T;
+}
+
+/** Busca na hora, nas três fontes, tudo o que falta em uma obra. */
+export const useReprocessarObra = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (obraId: string) => chamarFuncao<ResultadoDaObra>({ obra_id: obraId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.admin.reprocessamentos });
+      qc.invalidateQueries({ queryKey: queryKeys.admin.saudeDoCatalogo });
+    },
+  });
+};
+
+export interface LimpezaDeGeneros {
+  aplicado: boolean;
+  generos: number;
+  trocar: number;
+  remover: number;
+  obras_que_mudam: number;
+  obras_sem_genero: number;
+  exemplos_trocar: string[];
+  exemplos_remover: string[];
+}
+
+/** Quantos gêneros estão fora da lista do catálogo e o que a limpeza faria. */
+export const useLimpezaDeGeneros = () =>
+  useQuery({
+    queryKey: queryKeys.admin.limpezaDeGeneros,
+    refetchOnMount: true,
+    queryFn: () => chamarFuncao<LimpezaDeGeneros>({ acao: "limpar_generos" }),
+  });
+
+export const useLimparGeneros = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => chamarFuncao<LimpezaDeGeneros>({ acao: "limpar_generos", aplicar: true }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.admin.limpezaDeGeneros });
+      qc.invalidateQueries({ queryKey: queryKeys.admin.saudeDoCatalogo });
+    },
   });
 };
 
